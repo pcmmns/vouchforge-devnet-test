@@ -439,10 +439,10 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & 
   ] as const
   const total = allocations.reduce((a, [k]) => a + Number(d[k]), 0),
     issue = validate(d)
-  function save() {
-    if (!d.name.trim()) return setErr('Name your draft to save it.')
-    if (!d.id && book.drafts.length >= 20) return setErr('The workspace holds up to 20 drafts.')
-    const x = { ...d, id: d.id || crypto.randomUUID(), at: Date.now() }
+  function save(draft = d) {
+    if (!draft.name.trim()) return setErr('Name your draft to save it.')
+    if (!draft.id && book.drafts.length >= 20) return setErr('The workspace holds up to 20 drafts.')
+    const x = { ...draft, id: draft.id || crypto.randomUUID(), at: Date.now() }
     setDraft(x)
     setBook((b) => ({ ...b, drafts: [x, ...b.drafts.filter((y) => y.id !== x.id)] }))
     setErr('')
@@ -486,7 +486,7 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & 
             <FilePlus2 size={15} />
             New draft
           </button>
-          <button className="btn primary" disabled={!dirty} onClick={save}>
+          <button className="btn primary" disabled={!dirty} onClick={() => save()}>
             {dirty ? 'Save draft' : 'Saved'}
           </button>
         </div>
@@ -670,6 +670,21 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & 
                   })
                 }
               />
+              {!d.uri && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    // Token-2022 is what Pump creates, so the classic choice must not hide the URL.
+                    save({
+                      ...d,
+                      classic: false,
+                      uri: 'https://pcmmns.github.io/vouchforge-devnet-test/test-token.json',
+                    })
+                  }
+                >
+                  Use test metadata and save
+                </button>
+              )}
               <Devnet
                 {...props}
                 ownerCheck={d.wallet}

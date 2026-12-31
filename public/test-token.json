@@ -1,0 +1,6 @@
+{
+  "name": "VouchForge Test Token",
+  "symbol": "VTEST",
+  "description": "Placeholder metadata for Solana devnet testing only. Not a real token or offer.",
+  "image": "https://pcmmns.github.io/vouchforge-devnet-test/vouchforge.svg"
+}

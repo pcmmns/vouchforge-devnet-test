@@ -21,6 +21,7 @@ const fixed = [
   'THIRD_PARTY_NOTICES.txt',
   'favicon.svg',
   'vouchforge.svg',
+  'test-token.json',
   'type/OFL.txt',
   'type/head/OFL.txt',
   'type/mono/OFL.txt',
