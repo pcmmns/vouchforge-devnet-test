@@ -6,6 +6,7 @@ import Page, { entryView } from '../app/page'
 import { studioDraft } from '../app/studio'
 import { initial } from '../lib/book'
 import { PACT, USDC } from '../lib/feeds'
+import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
 
 test('launchpad starts with a token draft and a clear devnet notice, without a scanner', () => {
   assert.equal(entryView('').view, 'Launchpad')
@@ -14,6 +15,7 @@ test('launchpad starts with a token draft and a clear devnet notice, without a s
   assert.match(html, /Launch your token/)
   assert.match(html, /Solana devnet/)
   assert.match(html, /Start a launch/)
+  assert.match(html, /Connect Phantom/)
   assert.match(html, /Token name/)
   assert.match(html, /Ticker/)
   assert.match(html, /Research/)
@@ -53,4 +55,34 @@ test('starting from the homepage creates a new draft, while My drafts reopens th
   assert.equal(studioDraft(book).id, 'saved')
   assert.equal(book.drafts[0].supply, '55')
   assert.equal(book.drafts[0].name, 'Old token')
+  const connected = studioDraft(book, { name: 'New', symbol: 'NEW', wallet: 'connected-address' })
+  assert.equal(connected.wallet, 'connected-address')
+  assert.equal(book.drafts[0].wallet, old.wallet)
+})
+
+test('wallet changes invalidate connection state and listeners can be removed', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const listeners = new Map<string, () => void>()
+  const provider = {
+    isPhantom: true,
+    publicKey: { toBase58: () => 'connected-address' },
+    on: (event: string, fn: () => void) => listeners.set(event, fn),
+    removeListener: (event: string) => listeners.delete(event),
+  }
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { phantom: { solana: provider } } })
+  try {
+    assert.equal(currentPhantomAddress(), 'connected-address')
+    let changes = 0
+    const stop = watchSigner(() => changes++)
+    listeners.get('accountChanged')?.()
+    listeners.get('disconnect')?.()
+    assert.equal(changes, 2)
+    stop()
+    assert.equal(listeners.size, 0)
+    provider.isPhantom = false
+    assert.equal(currentPhantomAddress(), undefined)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
 })

@@ -124,6 +124,26 @@
   max-width: 440px;
   letter-spacing: -0.01em;
 }
+.padIntro .padWallet {
+  margin-top: 20px;
+  padding: 0 18px;
+  height: 44px;
+  background: #243c3d;
+  border: 1px solid #45e8dc;
+  color: #e8fffc;
+}
+.padIntro .padWallet:hover:not(:disabled) {
+  background: #315553;
+  color: #fff;
+}
+.padWalletStatus,
+.padWalletError {
+  margin-top: 9px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.padWalletStatus { color: #a4e9dc; }
+.padWalletError { color: #ffb690; }
 .padIntro form {
   margin-top: 29px;
   display: grid;
@@ -318,8 +338,11 @@
 }
 @media (max-width: 830px) {
   .padBar {
-    height: 68px;
-    gap: 18px;
+    height: auto;
+    min-height: 68px;
+    padding: 14px 0;
+    gap: 0 18px;
+    flex-wrap: wrap;
   }
   .padBar nav {
     display: none;
@@ -329,14 +352,13 @@
   }
   .padBar nav.expanded {
     display: grid;
-    position: absolute;
-    left: 0;
-    top: 100%;
+    order: 3;
+    flex-basis: 100%;
     background: #0b1d1f;
     width: 100%;
     height: auto;
     gap: 0;
-    box-shadow: 0 20px 60px #0006;
+    margin-top: 14px;
   }
   .padBar nav :is(button, a) {
     height: 49px;
@@ -371,8 +393,8 @@
     width: 89%;
   }
   .padBar {
-    height: 64px;
-    gap: 14px;
+    min-height: 64px;
+    gap: 0 14px;
   }
   .padBar .padBrand {
     gap: 6px;

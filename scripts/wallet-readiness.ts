@@ -12,6 +12,10 @@ type Provider = {
 function injected() {
   return (window as Window & { phantom?: { solana?: Provider } }).phantom?.solana
 }
+export function currentPhantomAddress() {
+  const provider = injected()
+  return provider?.isPhantom === true ? provider.publicKey?.toBase58() : undefined
+}
 export function watchSigner(reset: () => void) {
   const wallet = injected()
   if (!wallet?.on || !wallet.removeListener) return () => {}

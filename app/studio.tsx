@@ -403,12 +403,12 @@ function Devnet({
     </>
   )
 }
-export function studioDraft(book: Book, seed?: Pick<Draft, 'name' | 'symbol'>): Draft {
+export function studioDraft(book: Book, seed?: Pick<Draft, 'name' | 'symbol'> & { wallet?: string }): Draft {
   if (!seed && book.drafts.length) return book.drafts[0]
-  return { ...empty, wallet: book.profile.wallet, name: seed?.name || '', symbol: seed?.symbol || '' }
+  return { ...empty, wallet: seed?.wallet ?? book.profile.wallet, name: seed?.name || '', symbol: seed?.symbol || '' }
 }
 
-export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> }) {
+export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & { wallet?: string } }) {
   const { book, setBook, notify, nav } = props
   const [d, setDraft] = useState<Draft>(() => studioDraft(book, props.seed)),
     [step, setStep] = useState(0),

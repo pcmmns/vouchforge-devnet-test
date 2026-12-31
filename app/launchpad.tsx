@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -10,9 +10,11 @@ import {
   BookOpen,
 } from 'lucide-react'
 import type { Draft } from '../lib/book'
+import { checkSigningRelease, loadDevnet } from '../scripts/release'
+import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
 import { Coin } from './coin'
 
-export type TokenIdentity = Pick<Draft, 'name' | 'symbol'>
+export type TokenIdentity = Pick<Draft, 'name' | 'symbol'> & { wallet?: string }
 
 export function Launchpad({
   nav,
@@ -27,6 +29,37 @@ export function Launchpad({
   const [name, setName] = useState('')
   const [symbol, setSymbol] = useState('')
   const [error, setError] = useState('')
+  const [wallet, setWallet] = useState('')
+  const [walletError, setWalletError] = useState('')
+  const [connecting, setConnecting] = useState(false)
+  const [kit, setKit] = useState<Awaited<ReturnType<typeof loadDevnet>>>()
+  useEffect(() => {
+    let active = true
+    loadDevnet().then(
+      (module) => { if (active) setKit(module) },
+      () => { if (active) setWalletError('Could not load wallet tools. Refresh to retry.') },
+    )
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    if (!wallet) return
+    return watchSigner(() => {
+      setWallet('')
+      setWalletError('Wallet changed or disconnected. Connect again to use it for a new launch.')
+    })
+  }, [wallet])
+  async function connect() {
+    if (!kit || connecting) return
+    setWalletError('')
+    setConnecting(true)
+    try {
+      setWallet(await kit.connectDevnet(checkSigningRelease))
+    } catch (e) {
+      setWalletError(e instanceof Error ? e.message : 'Wallet connection failed. Try again.')
+    } finally {
+      setConnecting(false)
+    }
+  }
   const code = symbol.trim().replace(/^\$/, '')
   const ticker = code.toUpperCase()
   const validTicker = /^[a-zA-Z0-9]{2,10}$/.test(code)
@@ -49,9 +82,9 @@ export function Launchpad({
             <a href="./" aria-current="page">
               Launchpad
             </a>
-            <button onClick={() => nav('PactLock')}>Vesting</button>
-            <button onClick={() => nav('Commitments')}>Commitments</button>
-            <button onClick={() => nav('Overview')}>Research</button>
+            <button onClick={() => { toggle(false); nav('PactLock') }}>Vesting</button>
+            <button onClick={() => { toggle(false); nav('Commitments') }}>Commitments</button>
+            <button onClick={() => { toggle(false); nav('Overview') }}>Research</button>
           </nav>
           <button className="padWorkspace" onClick={() => nav(drafts.length ? 'Launch studio' : 'Profile')}>
             <FolderOpen size={17} />
@@ -86,6 +119,11 @@ export function Launchpad({
                 on <span>Solana.</span>
               </h1>
               <p>Define your supply, plan vesting and test your first mint with devnet SOL.</p>
+              <button className="padWallet" type="button" disabled={!kit || connecting} onClick={connect}>
+                {connecting ? 'Connecting…' : wallet ? 'Reconnect Phantom' : 'Connect Phantom'}
+              </button>
+              {wallet && <div className="padWalletStatus" role="status">Connected: {wallet.slice(0, 6)}…{wallet.slice(-4)}. No transaction signed; reconnect in review before signing.</div>}
+              {walletError && <div className="padWalletError" role="alert">{walletError}</div>}
               <form
                 autoComplete="off"
                 onSubmit={(e) => {
@@ -94,7 +132,11 @@ export function Launchpad({
                     return setError('Use a token name of 32 bytes or less.')
                   if (symbol.trim() && !validTicker)
                     return setError('Use 2–10 letters or digits for your ticker.')
-                  start({ name: name.trim(), symbol: ticker })
+                  if (wallet && currentPhantomAddress() !== wallet) {
+                    setWallet('')
+                    return setWalletError('Wallet changed or disconnected. Connect again to use it for a new launch.')
+                  }
+                  start({ name: name.trim(), symbol: ticker, ...(wallet ? { wallet } : {}) })
                 }}
               >
                 <label>
