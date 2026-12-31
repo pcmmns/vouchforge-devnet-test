@@ -3,7 +3,8 @@ export async function loadDevnet(): Promise<typeof import('../lib/devnet.mjs')> 
   return import('../devkit/devnet.mjs')
 }
 
-const blocked = 'Signing is paused or this build is out of date. Reopen the official VouchForge site.'
+const unavailable = 'Signing is paused: the test site could not check its release policy. Check your connection and browser.'
+const clock = 'Signing is paused: the release policy was not fresh. Check your device date and time, then reload.'
 const official = 'https://pcmmns.github.io'
 const repo = '/vouchforge-devnet-test/'
 
@@ -27,11 +28,12 @@ export async function checkSigningRelease(): Promise<void> {
     !dev &&
     (!entry || entry.src !== import.meta.url || !/^sha384-[a-zA-Z0-9+/]{64}$/.test(entry.integrity))
   )
-    throw Error(blocked)
+    throw Error('Signing is paused: the page and its loaded code do not match. Reload the test site.')
   const policy = new URL('signing-policy.txt', root)
   policy.searchParams.set('check', crypto.randomUUID())
+  let response: Response
   try {
-    const response = await fetch(policy, {
+    response = await fetch(policy, {
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
@@ -39,22 +41,29 @@ export async function checkSigningRelease(): Promise<void> {
       referrerPolicy: 'no-referrer',
       signal: AbortSignal.timeout(4000),
     })
-    const age = Number(response.headers.get('age') ?? 0)
-    const date = Date.parse(response.headers.get('date') ?? '')
-    if (
-      response.status !== 200 ||
-      response.redirected ||
-      response.url !== policy.href ||
-      !/^text\/plain(?:;|$)/i.test(response.headers.get('content-type') ?? '') ||
-      !Number.isFinite(age) ||
-      age < 0 ||
-      age > 60 ||
-      !Number.isFinite(date) ||
-      Math.abs(Date.now() - date) > 60_000 ||
-      (await response.text()) !== 'VouchForge devnet enabled ' + expected + '\n'
-    )
-      throw Error(blocked)
   } catch {
-    throw Error(blocked)
+    throw Error(unavailable)
   }
+  if (
+    response.status !== 200 ||
+    response.redirected ||
+    response.url !== policy.href ||
+    !/^text\/plain(?:;|$)/i.test(response.headers.get('content-type') ?? '')
+  )
+    throw Error(unavailable)
+  const age = Number(response.headers.get('age') ?? 0)
+  const date = Date.parse(response.headers.get('date') ?? '')
+  if (!Number.isFinite(age) || age < 0 || age > 60 ||
+      !Number.isFinite(date) || Math.abs(Date.now() - date) > 60_000)
+    throw Error(clock)
+  let contents: string
+  try {
+    contents = await response.text()
+  } catch {
+    throw Error(unavailable)
+  }
+  if (contents === 'VouchForge devnet paused ' + expected + '\n')
+    throw Error('Signing is paused by the test site. Do not retry until it is re-enabled.')
+  if (contents !== 'VouchForge devnet enabled ' + expected + '\n')
+    throw Error('Signing is paused: the page does not match the current release. Reload the test site.')
 }

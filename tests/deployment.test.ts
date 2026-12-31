@@ -126,3 +126,20 @@ test('pauses, stale builds, redirects and invalid release responses fail closed'
   script.integrity = ''
   await assert.rejects(checkSigningRelease)
 })
+
+test('signing policy failures explain whether the entry, response, clock or policy failed', async (t) => {
+  const { script, network } = setup(t)
+  script.src = 'https://unrelated.example/entry.js'
+  await assert.rejects(checkSigningRelease, /page and its loaded code do not match/)
+  script.src = scriptURL
+  network.status = 404
+  await assert.rejects(checkSigningRelease, /could not check its release policy/)
+  network.status = 200
+  network.date = new Date(Date.now() - 120000).toUTCString()
+  await assert.rejects(checkSigningRelease, /Check your device date and time/)
+  network.date = new Date().toUTCString()
+  network.state = enabled.replace('enabled', 'paused')
+  await assert.rejects(checkSigningRelease, /paused by the test site/)
+  network.state = enabled.replace(integrity, integrity.toUpperCase())
+  await assert.rejects(checkSigningRelease, /page does not match the current release/)
+})
