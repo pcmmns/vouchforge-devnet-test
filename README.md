@@ -1,4 +1,4 @@
-# VouchForge
+# vouchforge-devnet-test
 
 This repository is an experimental devnet-only test site. Its Pump launch flow has not received an independent security audit. Use a separate test wallet and test SOL only.
 
