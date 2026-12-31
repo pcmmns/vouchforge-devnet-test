@@ -1,5 +1,14 @@
 import { PUMP_SDK, bondingCurvePda } from '@pump-fun/pump-sdk';
-import { PublicKey, Transaction, type TransactionInstruction } from '@solana/web3.js';
+import {
+  ExtensionType,
+  TOKEN_2022_PROGRAM_ID,
+  getExtensionData,
+  unpackAccount,
+  unpackMint,
+} from '@solana/spl-token';
+import { unpack as unpackMetadata } from '@solana/spl-token-metadata';
+import { Buffer } from 'buffer';
+import { PublicKey, Transaction, type AccountInfo, type TransactionInstruction } from '@solana/web3.js';
 import { assertDevnet, rpc } from './rpc.js';
 
 export type PumpCreateInput = {
@@ -9,6 +18,11 @@ export type PumpCreateInput = {
   mint: string;
   owner: string;
 };
+
+export const pumpProgramId = new PublicKey('6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P');
+export const pumpTokenProgramId = TOKEN_2022_PROGRAM_ID;
+export const pumpSupply = 1_000_000_000n * 1_000_000n;
+export const pumpCurvePda = bondingCurvePda;
 
 function signer(address: string, field: string): PublicKey {
   let key: PublicKey;
@@ -64,6 +78,83 @@ export async function buildPumpCreateInstruction(input: PumpCreateInput): Promis
     cashback: false,
     holderReward: false,
   });
+}
+
+export async function verifyPumpCreate(
+  input: PumpCreateInput,
+  tx: Transaction,
+  mintInfo: AccountInfo<Buffer>,
+  curveInfo: AccountInfo<Buffer>,
+  curveTokenInfo: AccountInfo<Buffer>,
+): Promise<string> {
+  const owner = signer(input.owner, 'wallet');
+  const mint = signer(input.mint, 'mint signer');
+  const instruction = await buildPumpCreateInstruction(input);
+  const curveAddress = bondingCurvePda(mint);
+  if (
+    tx.signatures.length !== 2 ||
+    tx.compileMessage().header.numRequiredSignatures !== 2 ||
+    !tx.compileMessage().accountKeys[0].equals(owner) ||
+    !tx.compileMessage().accountKeys[1].equals(mint)
+  )
+    throw Error('Pump launch must have only the wallet and temporary mint signers.');
+  if (tx.instructions.length !== 1)
+    throw Error('Pump launch must contain only the reviewed create instruction.');
+  const expected = new Transaction({ feePayer: owner, recentBlockhash: tx.recentBlockhash }).add(instruction);
+  if (!tx.serializeMessage().equals(expected.serializeMessage()))
+    throw Error('Pump launch instruction differs from the reviewed metadata and settings.');
+  if (!instruction.keys[2].pubkey.equals(curveAddress))
+    throw Error('Pump bonding curve address differs from the canonical PDA.');
+  const curveTokenAddress = instruction.keys[3].pubkey;
+  for (const info of [mintInfo, curveInfo, curveTokenInfo]) {
+    if (info.executable !== false || !Number.isSafeInteger(info.lamports) || info.lamports <= 0)
+      throw Error('Pump launch returned an invalid initialized account.');
+  }
+  if (!mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ||
+      !curveInfo.owner.equals(pumpProgramId) ||
+      !curveTokenInfo.owner.equals(TOKEN_2022_PROGRAM_ID))
+    throw Error('Pump launch account owners do not match the expected programs.');
+  const token = unpackMint(mint, mintInfo, TOKEN_2022_PROGRAM_ID);
+  if (!token.isInitialized || token.decimals !== 6 || token.supply !== pumpSupply ||
+      token.mintAuthority || token.freezeAuthority)
+    throw Error('Pump mint supply or authorities differ from the reviewed launch.');
+  const metadataBytes = getExtensionData(ExtensionType.TokenMetadata, token.tlvData);
+  if (!metadataBytes) throw Error('Pump mint metadata is unavailable.');
+  const metadata = unpackMetadata(metadataBytes);
+  if (
+    !metadata.mint.equals(mint) ||
+    metadata.name !== input.name ||
+    metadata.symbol !== input.symbol ||
+    metadata.uri !== input.uri ||
+    metadata.additionalMetadata.length
+  )
+    throw Error('Pump token metadata differs from the reviewed name, ticker or URI.');
+  const curve = PUMP_SDK.decodeBondingCurve(curveInfo);
+  const curveToken = unpackAccount(curveTokenAddress, curveTokenInfo, TOKEN_2022_PROGRAM_ID);
+  if (
+    !curve.creator.equals(owner) ||
+    !curve.quoteMint.equals(PublicKey.default) ||
+    curve.complete ||
+    curve.isMayhemMode ||
+    curve.isCashbackCoin ||
+    curve.creatorFeeBps.isZero() === false ||
+    curve.isHolderReward ||
+    curve.tokenTotalSupply.toString() !== pumpSupply.toString() ||
+    curve.realTokenReserves.isZero() ||
+    BigInt(curve.realTokenReserves.toString()) > pumpSupply ||
+    !curve.realQuoteReserves.isZero() ||
+    !curveToken.mint.equals(mint) ||
+    !curveToken.owner.equals(curveAddress) ||
+    !curveToken.isInitialized ||
+    curveToken.isFrozen ||
+    curveToken.isNative ||
+    curveToken.delegate ||
+    curveToken.delegatedAmount !== 0n ||
+    curveToken.closeAuthority ||
+    curveToken.amount !== pumpSupply
+  )
+    throw Error('Pump bonding curve or initial token inventory differs from the reviewed launch.');
+  return curveToken.amount.toString();
 }
 
 /**

@@ -1,5 +1,7 @@
 # VouchForge
 
+This repository is an experimental devnet-only test site. Its Pump launch flow has not received an independent security audit. Use a separate test wallet and test SOL only.
+
 VouchForge opens on a Solana token launchpad. Start a draft, set the supply and allocations, and plan vesting. Wallet actions are limited to devnet. $VFORG is planned and has not launched. The earlier $PACT token has mainnet mint `C1UFdNPCQwecqTwkDacrSWXzrwBipf6qEJL4Hxznpump`; its records do not describe $VFORG. The original prototype remains in the history at `f4cdd97`.
 
 ## Start here

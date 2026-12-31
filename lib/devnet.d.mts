@@ -22,10 +22,19 @@ export interface Vesting extends Schedule {
     mint: string;
     recipient: string;
 }
-export type Operation = 'launch' | 'memo' | 'vesting' | 'claim';
+export type Operation = 'launch' | 'pump' | 'memo' | 'vesting' | 'claim';
 export type Intent = {
     kind: 'launch';
     input: Launch;
+} | {
+    kind: 'pump';
+    input: {
+        owner: string;
+        mint: string;
+        name: string;
+        symbol: string;
+        uri: string;
+    };
 } | {
     kind: 'memo';
     input: Memo;
@@ -108,10 +117,21 @@ export interface Preview {
     /** Total token debit including Streamflow fees, set only for vesting. */
     readonly tokenDebit?: string;
     readonly stream?: string;
+    readonly tokenMetadata?: {
+        readonly name: string;
+        readonly symbol: string;
+        readonly uri: string;
+    };
     readonly explorer: string;
 }
 export declare function assertDevnet(): Promise<void>;
 export declare function buildLaunch(input: Launch): Promise<Preview>;
+export declare function buildPumpLaunch(input: {
+    owner: string;
+    name: string;
+    symbol: string;
+    uri: string;
+}): Promise<Preview>;
 /** A memo proves the wallet made a statement. It does not prove creator status. */
 export declare function buildMemo(input: Memo): Promise<Preview>;
 /** Streamflow V2 metadata PDA avoids a secondary signer. No revocation or transfer rights. */

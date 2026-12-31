@@ -24,7 +24,7 @@ function checked(x: Receipt, signature: string) {
     x.network !== 'devnet' ||
     signatureText(x.signature) !== signature ||
     !['pending', 'confirmed', 'finalized', 'failed', 'expired', 'unresolved'].includes(x.status) ||
-    !['launch', 'memo', 'vesting', 'claim'].includes(x.intent?.kind) ||
+    !['launch', 'pump', 'memo', 'vesting', 'claim'].includes(x.intent?.kind) ||
     !address(x.owner) ||
     x.owner !== x.intent.input.owner ||
     !address(x.mint) ||

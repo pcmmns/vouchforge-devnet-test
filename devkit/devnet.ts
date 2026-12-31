@@ -2,6 +2,14 @@ import { Buffer } from 'buffer';
 import { assertVestingExtensions, launchAddresses, verifyLaunch, type LaunchIntent } from './mint-guard.js';
 import { exclusive, hashMessage, listReceipts, saveReceipt, signatureText } from './journal.js';
 import { assertDevnet as checkDevnet, rpc } from './rpc.js';
+import {
+  buildPumpCreateInstruction,
+  pumpCurvePda,
+  pumpProgramId,
+  pumpTokenProgramId,
+  pumpSupply,
+  verifyPumpCreate,
+} from './pump.js';
 export function receipts(): Receipt[] {
   return listReceipts();
 }
@@ -11,6 +19,7 @@ import {
   SystemProgram,
   Transaction,
   TransactionInstruction,
+  Keypair,
   type AccountInfo,
 } from '@solana/web3.js';
 import {
@@ -69,9 +78,10 @@ export interface Vesting extends Schedule {
   mint: string;
   recipient: string;
 }
-export type Operation = 'launch' | 'memo' | 'vesting' | 'claim';
+export type Operation = 'launch' | 'pump' | 'memo' | 'vesting' | 'claim';
 export type Intent =
   | { kind: 'launch'; input: Launch }
+  | { kind: 'pump'; input: { owner: string; mint: string; name: string; symbol: string; uri: string } }
   | { kind: 'memo'; input: Memo }
   | { kind: 'vesting'; input: Vesting; nonce: number }
   | { kind: 'claim'; input: { owner: string; stream: string; amount: string }; previous: string; fee: string };
@@ -136,6 +146,7 @@ export interface Preview {
   /** Total token debit including Streamflow fees, set only for vesting. */
   readonly tokenDebit?: string;
   readonly stream?: string;
+  readonly tokenMetadata?: { readonly name: string; readonly symbol: string; readonly uri: string };
   readonly explorer: string;
 }
 
@@ -205,16 +216,30 @@ function memo(owner: PublicKey, mint: PublicKey, statement: string, project?: st
 }
 
 type LockQuote = Stream & { decimals: number };
-type State = { intent: Intent; lock?: LockQuote; launch?: LaunchIntent; info?: StreamView };
+type State = {
+  intent: Intent;
+  lock?: LockQuote;
+  launch?: LaunchIntent;
+  pump?: { mintSigner: Keypair; curve: PublicKey; curveToken: PublicKey };
+  info?: StreamView;
+};
 const previews = new WeakMap<Preview, State>();
-const cap = { launch: 20_000_000, memo: 50_000, vesting: 50_000_000, claim: 50_000 };
+const cap = { launch: 20_000_000, pump: 50_000_000, memo: 50_000, vesting: 50_000_000, claim: 50_000 };
 
 /** Compare actual simulated owner debits against the quote before requesting a signature. */
 async function simulate(owner: PublicKey, base64: string, state: State, fee: number) {
-  const { lock, launch } = state;
+  const { lock, launch, pump } = state;
   if (natural(fee) > 50_000) throw Error('Network fee exceeds the devnet limit.');
   const addresses = [owner.toBase58()];
   const claim = state.intent.kind === 'claim';
+  if (pump) {
+    if (state.intent.kind !== 'pump') throw Error('Unexpected Pump launch state.');
+    addresses.push(
+      state.intent.input.mint,
+      pump.curve.toBase58(),
+      pump.curveToken.toBase58(),
+    );
+  }
   if (lock)
     addresses.push(
       ...(claim
@@ -227,9 +252,13 @@ async function simulate(owner: PublicKey, base64: string, state: State, fee: num
     [addresses, { ...confirmed, ...encoding }],
   );
   const payer = before.value[0];
+  if (before.value.length !== addresses.length)
+    throw Error('Devnet returned an incomplete account snapshot.');
   if (!payer || !payer.lamports) throw Error('Fund this wallet with test SOL on Solana devnet first.');
   if (payer.owner !== SystemProgram.programId.toBase58())
     throw Error('Use a system wallet as the devnet payer.');
+  if (pump && (before.value[1] || before.value[2] || before.value[3]))
+    throw Error('The Pump mint, curve or curve token account already exists on devnet.');
   const tokenBalance = (raw: RpcAccount | null) => {
     if (!lock) return 0n;
     if (!raw) throw Error('No associated token account for this wallet and devnet mint.');
@@ -280,6 +309,18 @@ async function simulate(owner: PublicKey, base64: string, state: State, fee: num
       account(value.accounts[1]),
       account(value.accounts[2]),
     );
+  if (pump) {
+    if (state.intent.kind !== 'pump' || value.accounts?.length !== 4 ||
+        !value.accounts[1] || !value.accounts[2] || !value.accounts[3])
+      throw Error('Devnet simulation did not return all Pump launch accounts.');
+    await verifyPumpCreate(
+      state.intent.input,
+      Transaction.from(Buffer.from(base64, 'base64')),
+      account(value.accounts[1]),
+      account(value.accounts[2]),
+      account(value.accounts[3]),
+    );
+  }
   if (!lock) return { estimatedDebitLamports };
   const opt = (a: RpcAccount | null) => (a ? account(a) : null);
   const a = value.accounts;
@@ -348,14 +389,17 @@ async function preview(
   );
   tx.feePayer = owner;
   tx.recentBlockhash = value.blockhash;
-  if (tx.compileMessage().header.numRequiredSignatures !== 1) throw Error('Expected one wallet approval.');
+  const signerCount = state.pump ? 2 : 1;
+  if (tx.compileMessage().header.numRequiredSignatures !== signerCount)
+    throw Error('Unexpected wallet and mint signer count.');
   const message = tx.serializeMessage().toString('base64');
-  if (tx.serializeMessage().length + 65 > 1232)
+  if (tx.serializeMessage().length + 1 + signerCount * 64 > 1232)
     throw Error('Transaction too large. Shorten the statement or URI.');
   const base64 = tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64');
   const fee = await rpc<Value<number>>('getFeeForMessage', [message, confirmed]);
   const estimate = await simulate(owner, base64, state, fee.value);
-  if (!lock && kind !== 'claim' && estimate.estimatedDebitLamports !== fee.value + rentLamports)
+  if (!lock && kind !== 'claim' && kind !== 'pump' &&
+      estimate.estimatedDebitLamports !== fee.value + rentLamports)
     throw Error('Unexpected SOL debit. Check rent and the network fee.');
   const result: Preview = Object.freeze({
     kind,
@@ -367,13 +411,20 @@ async function preview(
     base64,
     program:
       lock?.instruction.programId.toBase58() ??
-      (kind === 'memo'
-        ? MEMO.toBase58()
-        : (state.launch?.classic ? TOKEN_PROGRAM_ID : TOKEN_2022_PROGRAM_ID).toBase58()),
+      (kind === 'pump'
+        ? pumpProgramId.toBase58()
+        : kind === 'memo'
+          ? MEMO.toBase58()
+          : (state.launch?.classic ? TOKEN_PROGRAM_ID : TOKEN_2022_PROGRAM_ID).toBase58()),
     amount:
-      state.intent.kind === 'claim' || state.intent.kind === 'vesting'
+      state.intent.kind === 'pump'
+        ? display(pumpSupply, 6)
+        : state.intent.kind === 'claim' || state.intent.kind === 'vesting'
         ? state.intent.input.amount
         : state.launch?.supply,
+    tokenMetadata: state.intent.kind === 'pump'
+      ? Object.freeze({ name: state.intent.input.name, symbol: state.intent.input.symbol, uri: state.intent.input.uri })
+      : undefined,
     recipient: lock?.recipient.toBase58() ?? state.launch?.owner,
     mintProgram: lock?.program.toBase58(),
     streamInfo: state.info,
@@ -480,6 +531,38 @@ export async function buildLaunch(input: Launch): Promise<Preview> {
     mint,
     tx,
     lamports + ataRent,
+  );
+}
+
+export async function buildPumpLaunch(input: {
+  owner: string;
+  name: string;
+  symbol: string;
+  uri: string;
+}): Promise<Preview> {
+  const owner = key(input.owner, true);
+  await assertDevnet();
+  const mintSigner = Keypair.generate();
+  const reviewed = {
+    owner: owner.toBase58(),
+    mint: mintSigner.publicKey.toBase58(),
+    name: input.name,
+    symbol: input.symbol,
+    uri: input.uri,
+  };
+  const instruction = await buildPumpCreateInstruction(reviewed);
+  const curve = instruction.keys[2].pubkey;
+  if (!curve.equals(pumpCurvePda(mintSigner.publicKey)))
+    throw Error('Unexpected Pump bonding curve address.');
+  const curveToken = instruction.keys[3].pubkey;
+  return preview(
+    {
+      intent: { kind: 'pump', input: reviewed },
+      pump: { mintSigner, curve, curveToken },
+    },
+    owner,
+    mintSigner.publicKey,
+    new Transaction().add(instruction),
   );
 }
 
@@ -749,7 +832,7 @@ async function verifyFinal(r: Receipt, record: Ledger) {
   const tx = signedRecord(r.signature, record);
   assertCredit(
     tx.feePayer!.toBase58() === r.owner &&
-      tx.signatures.length === 1 &&
+      tx.signatures.length === (r.intent.kind === 'pump' ? 2 : 1) &&
       tx.recentBlockhash === r.blockhash &&
       (await hashMessage(tx.serializeMessage())) === r.messageHash &&
       natural(record.meta.fee) === r.feeLamports &&
@@ -767,6 +850,35 @@ async function verifyFinal(r: Receipt, record: Ledger) {
     );
     const { value } = await accountsAt(ids, record.slot);
     verifyLaunch(launch, tx, account(value[0]), account(value[1]), 'finalized');
+  } else if (intent.kind === 'pump') {
+    const mint = key(r.mint);
+    assertCredit(intent.input.mint === r.mint && intent.input.owner === r.owner);
+    const curve = pumpCurvePda(mint);
+    const ix = await buildPumpCreateInstruction(intent.input);
+    const curveToken = ix.keys[3].pubkey;
+    const { value } = await accountsAt(
+      [r.mint, curve.toBase58(), curveToken.toBase58()],
+      record.slot,
+    );
+    const initialInventory = await verifyPumpCreate(
+      intent.input,
+      tx,
+      account(value[0]),
+      account(value[1]),
+      account(value[2]),
+    );
+    assertCredit(
+      tokenDelta(
+        record,
+        tx,
+        curveToken.toBase58(),
+        curve.toBase58(),
+        r.mint,
+        6,
+        pumpTokenProgramId.toBase58(),
+        true,
+      ) === BigInt(initialInventory),
+    );
   } else if (intent.kind === 'memo') {
     const ix = memo(key(r.owner, true), key(r.mint), intent.input.commitment);
     assertCredit(
@@ -859,7 +971,10 @@ async function reconcile(r: Receipt): Promise<Receipt> {
         return result(r, 'pending', 'Waiting for a devnet signature status.');
       // A missing recent status is insufficient. Only classify an expired create
       // after checking history, finalized blockhash validity and the intended account.
-      const address = r.intent.kind === 'launch' ? r.mint : r.intent.kind === 'vesting' ? r.stream : undefined;
+      const address =
+        r.intent.kind === 'launch' || r.intent.kind === 'pump'
+          ? r.mint
+          : r.intent.kind === 'vesting' ? r.stream : undefined;
       if (address) {
         const check = await rpc<Value<boolean> & { context: { slot: number } }>('isBlockhashValid', [
           r.blockhash,
@@ -957,6 +1072,14 @@ function actionKey(intent: Intent) {
         a.uri ?? '',
       ]);
     }
+    case 'pump':
+      return JSON.stringify([
+        intent.kind,
+        intent.input.owner,
+        intent.input.name,
+        intent.input.symbol,
+        intent.input.uri,
+      ]);
     case 'vesting': {
       const a = intent.input,
         s = schedule(a);
@@ -1020,6 +1143,7 @@ export async function submitDevnet(q: Preview, approval: Approval): Promise<Rece
     sameWallet();
     const unsigned = Transaction.from(Buffer.from(q.base64, 'base64'));
     const expected = unsigned.serializeMessage();
+    if (state.pump) unsigned.partialSign(state.pump.mintSigner);
     const signed = Transaction.from(Buffer.from((await provider.signTransaction(unsigned)).serialize()));
     if (!expected.equals(signed.serializeMessage()) || !signed.signature || !signed.verifySignatures())
       throw Error('Wallet returned an unexpected transaction. No transaction was submitted.');

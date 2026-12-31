@@ -215,6 +215,9 @@ function Devnet({
           Use Phantom with a separate test wallet and test SOL. Transactions are public. Never enter a seed
           phrase here.
         </p>
+        <p className="fine warn">
+          Experimental devnet test site. This Pump launch flow has not received an independent security audit.
+        </p>
         <WalletCheck />
         {owner && (
           <div className="fact">
@@ -251,6 +254,8 @@ function Devnet({
                 <span>
                   {p.kind === 'launch'
                     ? 'Issued to signer'
+                    : p.kind === 'pump'
+                      ? 'Total token supply'
                     : p.kind === 'claim'
                       ? 'Claim credit'
                       : 'Principal'}
@@ -263,6 +268,23 @@ function Devnet({
                 Mint and freeze authority will be permanently disabled. All supply goes to the signer. No
                 allocations or locks are funded.
               </p>
+            )}
+            {p.kind === 'pump' && p.tokenMetadata && (
+              <>
+                <div className="fact">
+                  <span>Pump.fun token</span>
+                  <b>{p.tokenMetadata.name} ({p.tokenMetadata.symbol})</b>
+                </div>
+                <div className="fact">
+                  <span>Metadata URI</span>
+                  <b className="mono">{p.tokenMetadata.uri}</b>
+                </div>
+                <p className="fine warn">
+                  This creates a Pump token on Solana devnet only, with a fixed supply independent of the
+                  supply plan. It uses a temporary mint signer kept only in memory. No mainnet token or real
+                  SOL is involved.
+                </p>
+              </>
             )}
             {p.kind === 'vesting' && (
               <p className="fine warn">
@@ -351,7 +373,7 @@ function Devnet({
                   onClick={() => run('sign')}
                 >
                   <KeyRound size={16} />
-                  Sign and submit on devnet
+                  {p.kind === 'pump' ? 'Create on Pump.fun devnet' : 'Sign and submit on devnet'}
                 </button>
               ) : (
                 <button
@@ -614,39 +636,66 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> })
             </div>
           </article>
           {step === 3 && (
-            <Devnet
-              {...props}
-              ownerCheck={d.wallet}
-              record={record}
-              label="Create test mint"
-              summary={
-                'Issue ' +
-                d.supply +
-                ' ' +
-                d.symbol +
-                ' to the signer with no remaining mint or freeze authority. The memo records the disclosure digest. Allocations, caps and bonds are unenforced.'
-              }
-              disabled={
-                issue ||
-                (!d.wallet
-                  ? 'Enter a creator wallet in Disclosures.'
-                  : dirty
-                    ? 'Save this revision before simulation.'
-                    : '')
-              }
-              build={(kit, owner, hash) =>
-                kit.buildLaunch({
-                  owner,
-                  name: d.name,
-                  symbol: d.symbol,
-                  supply: d.supply,
-                  decimals: +d.decimals,
-                  classic: d.classic,
-                  uri: d.uri,
-                  commitment: 'VouchForge v1 ' + hash,
-                })
-              }
-            />
+            <>
+              <Devnet
+                {...props}
+                ownerCheck={d.wallet}
+                record={record}
+                label="Create test mint"
+                summary={
+                  'Issue ' +
+                  d.supply +
+                  ' ' +
+                  d.symbol +
+                  ' to the signer with no remaining mint or freeze authority. The memo records the disclosure digest. Allocations, caps and bonds are unenforced.'
+                }
+                disabled={
+                  issue ||
+                  (!d.wallet
+                    ? 'Enter a creator wallet in Disclosures.'
+                    : dirty
+                      ? 'Save this revision before simulation.'
+                      : '')
+                }
+                build={(kit, owner, hash) =>
+                  kit.buildLaunch({
+                    owner,
+                    name: d.name,
+                    symbol: d.symbol,
+                    supply: d.supply,
+                    decimals: +d.decimals,
+                    classic: d.classic,
+                    uri: d.uri,
+                    commitment: 'VouchForge v1 ' + hash,
+                  })
+                }
+              />
+              <Devnet
+                {...props}
+                ownerCheck={d.wallet}
+                record={{ action: 'Pump.fun devnet create', name: d.name, symbol: d.symbol, uri: d.uri }}
+                label="Pump.fun devnet launch"
+                summary="Create a Pump.fun Token-2022 token on Solana devnet with a fixed supply of 1 billion tokens. Review the metadata and simulated costs; this does not create a mainnet token."
+                disabled={
+                  issue ||
+                  (!d.wallet
+                    ? 'Enter a creator wallet in Disclosures.'
+                    : dirty
+                      ? 'Save this revision before simulation.'
+                      : !d.uri
+                        ? 'Add a publicly hosted HTTPS metadata URI before testing a Pump launch.'
+                        : '')
+                }
+                build={(kit, owner) =>
+                  kit.buildPumpLaunch({
+                    owner,
+                    name: d.name,
+                    symbol: d.symbol,
+                    uri: d.uri,
+                  })
+                }
+              />
+            </>
           )}
         </div>
         <aside className="stack">

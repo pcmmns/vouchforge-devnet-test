@@ -22,20 +22,26 @@ if (await rpc('getGenesisHash') !== 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZB
   throw Error('Wrong network; this check only supports Solana devnet.');
 
 // Simulation does not sign, submit, or debit the selected public devnet account.
-const largest = await rpc('getLargestAccounts', [{ commitment: 'confirmed' }]);
-const candidates = largest.value
-  .filter(({ address, lamports }) => lamports >= 100_000_000 && PublicKey.isOnCurve(new PublicKey(address)))
-  .map(({ address }) => address);
-if (!candidates.length) throw Error('No funded public devnet system-wallet candidates returned.');
-const accounts = await rpc('getMultipleAccounts', [
-  candidates, { commitment: 'confirmed', encoding: 'base64' },
+// Find recent public fee payers without relying on rate-limited getLargestAccounts.
+const recent = await rpc('getSignaturesForAddress', [
+  '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P',
+  { commitment: 'confirmed', limit: 10 },
 ]);
-const index = accounts.value.findIndex((account) =>
-  account && !account.executable && account.owner === '11111111111111111111111111111111' &&
-  account.lamports >= 100_000_000,
-);
-if (index < 0) throw Error('No funded public devnet system wallet found for unsigned simulation.');
-const owner = candidates[index];
+let owner;
+for (const { signature } of recent) {
+  const record = await rpc('getTransaction', [
+    signature, { commitment: 'confirmed', encoding: 'json', maxSupportedTransactionVersion: 0 },
+  ]);
+  const address = record?.transaction?.message?.accountKeys?.[0];
+  if (typeof address !== 'string' || !PublicKey.isOnCurve(new PublicKey(address))) continue;
+  const account = (await rpc('getAccountInfo', [address, { commitment: 'confirmed', encoding: 'base64' }])).value;
+  if (account && !account.executable && account.owner === '11111111111111111111111111111111' &&
+      account.lamports >= 100_000_000) {
+    owner = address;
+    break;
+  }
+}
+if (!owner) throw Error('No funded public devnet system wallet found for unsigned simulation.');
 const mint = Keypair.generate().publicKey.toBase58();
 
 const quote = await simulatePumpDevnet({

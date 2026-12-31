@@ -27,7 +27,14 @@ const dirs = new Set(included.map(([file]) => file.match(/^((?:node_modules\/)+(
 for (const dir of [...dirs].sort()) {
   const {name,version,license} = JSON.parse(readFileSync(dir + '/package.json','utf8'));
   const file = readdirSync(dir).find(s => /^licen[cs]e(\.|$)/i.test(s));
-  const fallback = { borsh: 'node_modules/@solana/spl-token/LICENSE', bs58: 'node_modules/bs58/LICENSE' }[name];
+  const fallback = {
+    borsh: 'node_modules/@solana/spl-token/LICENSE',
+    bs58: 'node_modules/bs58/LICENSE',
+    '@coral-xyz/anchor': 'licenses/anchor-apache-2.0.txt',
+    '@coral-xyz/borsh': 'licenses/anchor-apache-2.0.txt',
+    '@pump-fun/agent-payments-sdk': 'licenses/pump-agent-payments-isc.txt',
+    '@pump-fun/pump-sdk': 'licenses/pump-sdk-mit.txt',
+  }[name];
   if (!file && !fallback) throw Error('Missing notice for ' + name + ' (' + license + ')');
   const text = readFileSync(file ? dir + '/' + file : fallback, 'utf8').trim();
   if (!byLicense.has(text)) byLicense.set(text, []);
