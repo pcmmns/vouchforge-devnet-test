@@ -75,3 +75,60 @@ test('picture processing releases the bitmap when the browser cannot prepare a c
     else Reflect.deleteProperty(globalThis, 'document')
   }
 })
+
+test('picture processing shrinks detailed images to the upload limit', async () => {
+  const previousBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap')
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  const sizes: number[] = []
+  let closed = false
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async () => ({ width: 1600, height: 1200, close: () => { closed = true } }),
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => ({
+        set width(value: number) { sizes.push(value) },
+        set height(_value: number) {},
+        getContext: () => ({
+          fillStyle: '',
+          fillRect() {},
+          drawImage() {},
+        }),
+        toDataURL: () =>
+          'data:image/jpeg;base64,' + 'A'.repeat(sizes.at(-1) === 512 ? 400_004 : 100_000),
+      }),
+    },
+  })
+  try {
+    const result = await shrinkPicture(new File(['photo'], 'camera.png'))
+    assert.match(result, /^data:image\/jpeg;base64,/)
+    assert.deepEqual(sizes, [512, 384])
+    assert.equal(closed, true)
+  } finally {
+    if (previousBitmap) Object.defineProperty(globalThis, 'createImageBitmap', previousBitmap)
+    else Reflect.deleteProperty(globalThis, 'createImageBitmap')
+    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
+test('oversized source photos are rejected before decoding', async () => {
+  const previousBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap')
+  let decoded = false
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async () => { decoded = true; throw Error('unexpected decode') },
+  })
+  try {
+    await assert.rejects(
+      shrinkPicture(new File([new Uint8Array(20_000_001)], 'oversized.png')),
+      /over 20 MB/,
+    )
+    assert.equal(decoded, false)
+  } finally {
+    if (previousBitmap) Object.defineProperty(globalThis, 'createImageBitmap', previousBitmap)
+    else Reflect.deleteProperty(globalThis, 'createImageBitmap')
+  }
+})
