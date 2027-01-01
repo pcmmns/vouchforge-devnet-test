@@ -16,8 +16,8 @@ export type TokenIdentity = Pick<Draft, 'name' | 'symbol'> & { wallet?: string }
 export function tokenInput(name: string, ticker: string) {
   const token = { name: name.trim(), symbol: ticker.trim().replace(/^\$/, '') }
   const error =
-    !token.name || new TextEncoder().encode(token.name).length > 32
-      ? 'Enter a token name of 32 bytes or less.'
+    !token.name || new TextEncoder().encode(token.name).length > 32 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(token.name)
+      ? 'Enter a token name of 32 bytes or less, without control characters.'
       : !/^[a-zA-Z0-9]{2,10}$/.test(token.symbol)
         ? 'Use 2–10 letters or digits for your ticker.'
         : ''
@@ -40,6 +40,9 @@ export function Launchpad({
   const [name, setName] = useState('')
   const [symbol, setSymbol] = useState('')
   const [picture, setPicture] = useState('')
+  const [pictureState, setPictureState] = useState<'empty' | 'processing' | 'ready' | 'error'>('empty')
+  const pictureStatus = useRef<'empty' | 'processing' | 'ready' | 'error'>('empty')
+  const pictureRevision = useRef(0)
   const [wallet, setWallet] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
@@ -81,6 +84,7 @@ export function Launchpad({
     return () => {
       active = false
       revision.current++
+      pictureRevision.current++
       window.removeEventListener('vouchforge:receipt', read)
       window.removeEventListener('storage', read)
     }
@@ -121,10 +125,36 @@ export function Launchpad({
     run('Connecting…', async () => setWallet(await kit!.connectDevnet(checkSigningRelease)))
   function choose(file?: File) {
     if (!file) return
+    const selected = ++pictureRevision.current
+    pictureStatus.current = 'processing'
+    setPictureState('processing')
+    setPicture('')
     setError('')
-    shrinkPicture(file).then(setPicture, (e) => setError(errorText(e)))
+    shrinkPicture(file).then(
+      (data) => {
+        if (selected !== pictureRevision.current) return
+        pictureStatus.current = 'ready'
+        setPictureState('ready')
+        setPicture(data)
+      },
+      (e) => {
+        if (selected !== pictureRevision.current) return
+        pictureStatus.current = 'error'
+        setPictureState('error')
+        setError(errorText(e))
+      },
+    )
+  }
+  function removePicture() {
+    pictureRevision.current++
+    pictureStatus.current = 'empty'
+    setPictureState('empty')
+    setPicture('')
+    setError('')
   }
   function launch() {
+    if (pictureStatus.current === 'processing') return setError('Wait for your picture to finish processing.')
+    if (pictureStatus.current === 'error') return setError('Choose another picture or remove it before launching.')
     const token = tokenInput(name, symbol)
     if (token.error) return setError(token.error)
     void run('Preparing your launch…', async () => {
@@ -219,6 +249,11 @@ export function Launchpad({
               Cancel
             </button>
             <p className="padSmall">Approve within a minute, or the quote expires.</p>
+            {!picture && (
+              <p className="padSmall">
+                This test uses placeholder token metadata and the VouchForge logo.
+              </p>
+            )}
             <details>
               <summary>Details</summary>
               <Address title="Wallet" value={p.owner} />
@@ -293,7 +328,7 @@ export function Launchpad({
               <>
                 <label className="padUpload">
                   {picture && <img className="padPicture" src={picture} alt="Token picture" />}
-                  <span>{picture ? 'Change picture' : 'Add picture (optional)'}</span>
+                  <span>{pictureState === 'processing' ? 'Preparing picture…' : picture ? 'Change picture' : 'Add picture (optional)'}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -304,10 +339,15 @@ export function Launchpad({
                     }}
                   />
                 </label>
+                {pictureState !== 'empty' && (
+                  <button className="padText" type="button" disabled={!!busy} onClick={removePicture}>
+                    Remove picture
+                  </button>
+                )}
                 <p className="padSmall">Pictures are public. Only use ones you have the right to share.</p>
               </>
             )}
-            <button className="padPrimary" type="submit" disabled={!kit || !!busy}>
+            <button className="padPrimary" type="submit" disabled={!kit || !!busy || pictureState === 'processing' || pictureState === 'error'}>
               Launch on devnet <ArrowRight size={18} />
             </button>
           </form>

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import worker from '../worker/pictures.js'
-import { pictureUrl, uploadPicture } from '../app/picture'
+import { pictureUrl, shrinkPicture, uploadPicture } from '../app/picture'
 
 const origin = 'https://pictures.example.workers.dev'
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64')
@@ -51,4 +51,27 @@ test('only info files on our own service get a picture', () => {
   assert.equal(pictureUrl('https://evil.example/m/' + id, origin), '')
   assert.equal(pictureUrl(origin + '/m/../' + id, origin), '')
   assert.equal(pictureUrl(origin + '/m/' + id, ''), '')
+})
+
+test('picture processing releases the bitmap when the browser cannot prepare a canvas', async () => {
+  const previousBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap')
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  let closed = false
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async () => ({ width: 10, height: 10, close: () => { closed = true } }),
+  })
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { createElement: () => ({ getContext: () => null }) },
+  })
+  try {
+    await assert.rejects(shrinkPicture(new File([], 'test.png')), /different browser/)
+    assert.equal(closed, true)
+  } finally {
+    if (previousBitmap) Object.defineProperty(globalThis, 'createImageBitmap', previousBitmap)
+    else Reflect.deleteProperty(globalThis, 'createImageBitmap')
+    if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
 })

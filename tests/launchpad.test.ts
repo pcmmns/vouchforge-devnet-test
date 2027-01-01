@@ -68,6 +68,7 @@ test('one-screen launch normalises the token and rejects input Pump would refuse
   assert.deepEqual(tokenInput('  My coin ', ' $test '), { name: 'My coin', symbol: 'TEST', error: '' })
   assert.match(tokenInput('', 'TEST').error, /name/)
   assert.match(tokenInput('é'.repeat(17), 'TEST').error, /32 bytes/)
+  assert.match(tokenInput('Coin\u200bname', 'TEST').error, /control characters/)
   assert.match(tokenInput('Coin', 'A').error, /ticker/)
   assert.match(tokenInput('Coin', 'TOO-LONG').error, /ticker/)
 })

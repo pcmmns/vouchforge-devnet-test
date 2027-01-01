@@ -11,25 +11,30 @@ export async function shrinkPicture(file: File) {
   const image = await createImageBitmap(file).catch(() => {
     throw Error('Could not read that picture. Try a different one.')
   })
-  const side = Math.min(image.width, image.height)
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = Math.min(side, 512)
-  const context = canvas.getContext('2d')!
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(
-    image,
-    (image.width - side) / 2,
-    (image.height - side) / 2,
-    side,
-    side,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  )
-  image.close()
-  return canvas.toDataURL('image/jpeg', 0.82)
+  try {
+    const side = Math.min(image.width, image.height)
+    if (!side) throw Error('That picture is empty. Try a different one.')
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = Math.min(side, 512)
+    const context = canvas.getContext('2d')
+    if (!context) throw Error('Could not prepare that picture. Try a different browser.')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(
+      image,
+      (image.width - side) / 2,
+      (image.height - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    )
+    return canvas.toDataURL('image/jpeg', 0.82)
+  } finally {
+    image.close()
+  }
 }
 
 export async function uploadPicture(
