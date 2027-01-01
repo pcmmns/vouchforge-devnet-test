@@ -51,6 +51,19 @@ export function CopyButton({ value, what = 'address' }: { value: string; what?: 
     </button>
   )
 }
+export function CopyableRecord({ title, what, value }: { title: string; what: string; value: object }) {
+  const text = JSON.stringify(value, null, 2)
+  return (
+    <details className="recordJson">
+      <summary>{title}</summary>
+      <p className="fine">Copy the text below or select it to save it elsewhere.</p>
+      <span className="inline">
+        Copy {what} <CopyButton value={text} what={what} />
+      </span>
+      <pre>{text}</pre>
+    </details>
+  )
+}
 export function Link({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <a target="_blank" rel="noopener noreferrer" href={href}>

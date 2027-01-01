@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { download } from '../lib/book'
-import { Link } from './report'
+import { CopyableRecord, Link } from './report'
 import { walletReadiness } from '../scripts/wallet-readiness'
 
 export function WalletCheck() {
@@ -36,15 +35,6 @@ export function WalletCheck() {
         >
           {busy ? 'Checking…' : 'Run browser checks'}
         </button>
-        {result && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => download('VouchForge_browser_checks.json', result)}
-          >
-            Save results
-          </button>
-        )}
         <Link href="https://help.phantom.com/articles/view-testnets-in-phantom-5997313271699">
           Phantom guide
         </Link>
@@ -63,6 +53,7 @@ export function WalletCheck() {
             These results do not prove a wallet signature or guarantee the selected network in Phantom.
             Mainnet signing is disabled.
           </p>
+          <CopyableRecord title="View and copy results" what="browser check results" value={result} />
         </div>
       )}
     </details>

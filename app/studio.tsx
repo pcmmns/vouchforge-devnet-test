@@ -32,7 +32,7 @@ import {
 } from '../lib/book'
 import { valid, pactDisclosuresUrl } from '../lib/feeds'
 import { short, number, type Report } from '../lib/report'
-import { CopyButton, Link } from './report'
+import { CopyableRecord, CopyButton, Link } from './report'
 import type { Preview } from '../lib/devnet.mjs'
 import { vest } from '../lib/schedule'
 type Kit = typeof import('../lib/devnet.mjs')
@@ -339,13 +339,11 @@ function Devnet({
               Valid through block height {p.lastValidBlockHeight}. Keep the record and its SHA-256 digest
               for comparison.
             </p>
-            <button
-              className="textButton"
-              onClick={() => download('VouchForge_record.json', { record, sha256: review.hash })}
-            >
-              <Download size={15} />
-              Save exact record
-            </button>
+            <CopyableRecord
+              title="View and copy exact record"
+              what="exact record"
+              value={{ record, sha256: review.hash }}
+            />
             <label className="approveLine">
               <input type="checkbox" checked={accepted} onChange={(e) => accept(e.target.checked)} />I
               checked the full addresses, terms and costs on Solana devnet.
