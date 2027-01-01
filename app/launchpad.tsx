@@ -1,20 +1,29 @@
-import { useEffect, useState } from 'react'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  FolderOpen,
-  Menu,
-  X,
-  LockKeyhole,
-  ScrollText,
-  BookOpen,
-} from 'lucide-react'
-import type { Draft } from '../lib/book'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
+import { digest, pumpRecord, testMetadataUri, type Draft } from '../lib/book'
 import { checkSigningRelease, loadDevnet } from '../scripts/release'
 import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
-import { Coin } from './coin'
+import type { Preview, Receipt } from '../lib/devnet.mjs'
+import { CopyableRecord, CopyButton, Link } from './report'
+import { Address } from './receipts'
+import { WalletCheck } from './wallet-check'
 
 export type TokenIdentity = Pick<Draft, 'name' | 'symbol'> & { wallet?: string }
+
+export function tokenInput(name: string, ticker: string) {
+  const token = { name: name.trim(), symbol: ticker.trim().replace(/^\$/, '') }
+  const error =
+    !token.name || new TextEncoder().encode(token.name).length > 32
+      ? 'Enter a token name of 32 bytes or less.'
+      : !/^[a-zA-Z0-9]{2,10}$/.test(token.symbol)
+        ? 'Use 2–10 letters or digits for your ticker.'
+        : ''
+  return { ...token, symbol: token.symbol.toUpperCase(), error }
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.')
+const unsettled = (r: Receipt) => ['pending', 'confirmed', 'unresolved'].includes(r.status)
+type Kit = Awaited<ReturnType<typeof loadDevnet>>
 
 export function Launchpad({
   nav,
@@ -25,191 +34,320 @@ export function Launchpad({
   start: (token: TokenIdentity) => void
   drafts: Draft[]
 }) {
-  const [menu, toggle] = useState(false)
   const [name, setName] = useState('')
   const [symbol, setSymbol] = useState('')
-  const [error, setError] = useState('')
   const [wallet, setWallet] = useState('')
-  const [walletError, setWalletError] = useState('')
-  const [connecting, setConnecting] = useState(false)
-  const [kit, setKit] = useState<Awaited<ReturnType<typeof loadDevnet>>>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  const [review, setReview] = useState<{ preview: Preview; hash: string }>()
+  const [last, setLast] = useState<Receipt>()
+  const [advanced, setAdvanced] = useState(false)
+  const [kit, setKit] = useState<Kit>()
+  // Bumped whenever a pending approval must no longer be honoured.
+  const revision = useRef(0)
+
   useEffect(() => {
     let active = true
+    let loaded: Kit | undefined
+    const read = () => {
+      if (!loaded) return
+      try {
+        const pumps = loaded.receipts().filter((r) => r.intent.kind === 'pump')
+        setLast(pumps.sort((a, b) => b.submittedAt - a.submittedAt)[0])
+      } catch (e) {
+        setError(errorText(e))
+      }
+    }
     loadDevnet().then(
-      (module) => { if (active) setKit(module) },
-      () => { if (active) setWalletError('Could not load wallet tools. Refresh to retry.') },
+      (module) => {
+        if (!active) return
+        loaded = module
+        setKit(module)
+        read()
+      },
+      () => {
+        if (active) setError('Could not load wallet tools. Refresh to retry.')
+      },
     )
-    return () => { active = false }
+    window.addEventListener('vouchforge:receipt', read)
+    window.addEventListener('storage', read)
+    return () => {
+      active = false
+      revision.current++
+      window.removeEventListener('vouchforge:receipt', read)
+      window.removeEventListener('storage', read)
+    }
   }, [])
   useEffect(() => {
     if (!wallet) return
     return watchSigner(() => {
+      revision.current++
       setWallet('')
-      setWalletError('Wallet changed or disconnected. Connect again to use it for a new launch.')
+      setReview(undefined)
+      setError('Wallet changed or disconnected. Connect again.')
     })
   }, [wallet])
-  async function connect() {
-    if (!kit || connecting) return
-    setWalletError('')
-    setConnecting(true)
+  const pendingSignature = last && unsettled(last) ? last.signature : ''
+  useEffect(() => {
+    if (!kit || !pendingSignature) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) kit.refreshReceipt(pendingSignature).then(setLast, () => {})
+    }, 20_000)
+    return () => window.clearInterval(timer)
+  }, [kit, pendingSignature])
+
+  async function run(step: string, action: () => Promise<void>) {
+    if (!kit || busy) return
+    setError('')
+    setBusy(step)
     try {
-      setWallet(await kit.connectDevnet(checkSigningRelease))
+      await action()
     } catch (e) {
-      setWalletError(e instanceof Error ? e.message : 'Wallet connection failed. Try again.')
+      // A used or expired quote can't be signed again, so always return to the form.
+      setReview(undefined)
+      setError(errorText(e))
     } finally {
-      setConnecting(false)
+      setBusy('')
     }
   }
-  const code = symbol.trim().replace(/^\$/, '')
-  const ticker = code.toUpperCase()
-  const validTicker = /^[a-zA-Z0-9]{2,10}$/.test(code)
+  const connect = () =>
+    run('Connecting…', async () => setWallet(await kit!.connectDevnet(checkSigningRelease)))
+  function launch() {
+    const token = tokenInput(name, symbol)
+    if (token.error) return setError(token.error)
+    void run('Preparing your launch…', async () => {
+      let owner = wallet
+      if (!owner || currentPhantomAddress() !== owner) {
+        owner = await kit!.connectDevnet(checkSigningRelease)
+        setWallet(owner)
+      }
+      const started = revision.current
+      await checkSigningRelease()
+      const hash = await digest(pumpRecord(token.name, token.symbol, testMetadataUri))
+      const preview = await kit!.buildPumpLaunch({
+        owner,
+        name: token.name,
+        symbol: token.symbol,
+        uri: testMetadataUri,
+      })
+      if (revision.current === started) setReview({ preview, hash })
+    })
+  }
+  function approve() {
+    if (!review) return
+    const started = revision.current
+    void run('Check Phantom…', async () => {
+      const receipt = await kit!.submitDevnet(review.preview, {
+        digest: review.hash,
+        guard: checkSigningRelease,
+        current: () => revision.current === started,
+      })
+      setReview(undefined)
+      setLast(receipt)
+    })
+  }
+  function cancel() {
+    revision.current++
+    setReview(undefined)
+  }
+
+  const p = review?.preview
+  const token = p?.tokenMetadata
   return (
-    <div
-      className="pad"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') toggle(false)
-      }}
-    >
+    <div className="pad">
       <header className="padHeader">
-        <div className="padWidth padBar">
-          <a className="padBrand" href="./" aria-label="VouchForge home">
-            <img src="./vouchforge.svg" width="35" height="35" alt="" />
-            <span>
-              Vouch<b>Forge</b>
-            </span>
-          </a>
-          <nav id="padNav" className={menu ? 'expanded' : ''} aria-label="Main">
-            <a href="./" aria-current="page">
-              Launchpad
-            </a>
-            <button onClick={() => { toggle(false); nav('PactLock') }}>Vesting</button>
-            <button onClick={() => { toggle(false); nav('Commitments') }}>Commitments</button>
-            <button onClick={() => { toggle(false); nav('Overview') }}>Research</button>
-          </nav>
-          <button className="padWorkspace" onClick={() => nav(drafts.length ? 'Launch studio' : 'Profile')}>
-            <FolderOpen size={17} />
-            {drafts.length ? 'My drafts (' + drafts.length + ')' : 'Workspace'}
-          </button>
-          <button
-            className="padMenu"
-            aria-label="Menu"
-            aria-expanded={menu}
-            aria-controls="padNav"
-            onClick={() => toggle(!menu)}
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
-        </div>
+        <a className="padBrand" href="./" aria-label="VouchForge home">
+          <img src="./vouchforge.svg" width="32" height="32" alt="" />
+          <span>
+            Vouch<b>Forge</b>
+          </span>
+        </a>
+        <span className="padNet">Devnet only</span>
       </header>
-      <main>
-        <section className="padHero" aria-labelledby="padTitle">
-          <div className="padWidth padGrid">
-            <div className="padIntro">
-              <div className="padNet">
-                <svg width="19" height="16" viewBox="0 0 22 18" aria-hidden="true">
-                  <path fill="#69e7bf" d="M4 0H22L18 4H0Z" />
-                  <path fill="#88acf9" d="M0 7H18L22 11H4Z" />
-                  <path fill="#ba87ff" d="M4 14H22L18 18H0Z" />
-                </svg>
-                Solana devnet
-              </div>
-              <h1 id="padTitle">
-                Launch your token
-                <br />
-                on <span>Solana.</span>
-              </h1>
-              <p>Define your supply, plan vesting and test your first mint with devnet SOL.</p>
-              <button className="padWallet" type="button" disabled={!kit || connecting} onClick={connect}>
-                {connecting ? 'Connecting…' : wallet ? 'Reconnect Phantom' : 'Connect Phantom'}
-              </button>
-              {wallet && <div className="padWalletStatus" role="status">Connected: {wallet.slice(0, 6)}…{wallet.slice(-4)}. No transaction signed; reconnect in review before signing.</div>}
-              {walletError && <div className="padWalletError" role="alert">{walletError}</div>}
-              <form
-                autoComplete="off"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (new TextEncoder().encode(name.trim()).length > 32)
-                    return setError('Use a token name of 32 bytes or less.')
-                  if (symbol.trim() && !validTicker)
-                    return setError('Use 2–10 letters or digits for your ticker.')
-                  if (wallet && currentPhantomAddress() !== wallet) {
-                    setWallet('')
-                    return setWalletError('Wallet changed or disconnected. Connect again to use it for a new launch.')
-                  }
-                  start({ name: name.trim(), symbol: ticker, ...(wallet ? { wallet } : {}) })
+      <main className="padMain">
+        <h1>Launch your token</h1>
+        <p className="padLead">A Pump.fun test launch on Solana devnet. No real money.</p>
+
+        {wallet ? (
+          <p className="padConnected" role="status">
+            Phantom connected: {wallet.slice(0, 4)}…{wallet.slice(-4)}
+          </p>
+        ) : (
+          <button className="padSecondary" type="button" disabled={!kit || !!busy} onClick={connect}>
+            Connect Phantom
+          </button>
+        )}
+
+        {p && token ? (
+          <section className="padCard" aria-label="Confirm launch">
+            <h2>
+              {token.name} <span>${token.symbol}</span>
+            </h2>
+            <dl>
+              <dt>Supply</dt>
+              <dd>1,000,000,000</dd>
+              <dt>Cost</dt>
+              <dd>{p.estimatedDebitLamports / 1e9} test SOL</dd>
+            </dl>
+            <button className="padPrimary" type="button" disabled={!!busy} onClick={approve}>
+              Approve in Phantom <ArrowRight size={18} />
+            </button>
+            <button className="padText" type="button" disabled={!!busy} onClick={cancel}>
+              Cancel
+            </button>
+            <p className="padSmall">Approve within a minute, or the quote expires.</p>
+            <details>
+              <summary>Details</summary>
+              <Address title="Wallet" value={p.owner} />
+              <Address title="Mint" value={p.mint} />
+              <Address title="Program" value={p.program} />
+              <Address title="Placeholder metadata" value={token.uri} />
+              <p className="padSmall">
+                Network fee {p.feeLamports / 1e9} SOL. Cost limit {p.limitLamports / 1e9} test SOL. Valid
+                through block {p.lastValidBlockHeight}. A temporary mint key stays in memory only.
+              </p>
+              <CopyableRecord
+                title="View and copy exact record"
+                what="exact record"
+                value={{
+                  record: pumpRecord(token.name, token.symbol, token.uri),
+                  sha256: review.hash,
                 }}
+              />
+            </details>
+          </section>
+        ) : (
+          <form
+            className="padForm"
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault()
+              launch()
+            }}
+          >
+            <label>
+              Token name
+              <input
+                placeholder="My test token"
+                value={name}
+                disabled={!!busy}
+                spellCheck={false}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setError('')
+                }}
+              />
+            </label>
+            <label>
+              Ticker
+              <input
+                placeholder="TEST"
+                value={symbol}
+                disabled={!!busy}
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(e) => {
+                  setSymbol(e.target.value)
+                  setError('')
+                }}
+              />
+            </label>
+            <button className="padPrimary" type="submit" disabled={!kit || !!busy}>
+              Launch on devnet <ArrowRight size={18} />
+            </button>
+          </form>
+        )}
+
+        {busy && (
+          <p className="padStatus" role="status">
+            {busy}
+          </p>
+        )}
+        {error && (
+          <p className="padError" role="alert">
+            {error}
+          </p>
+        )}
+
+        {last && last.intent.kind === 'pump' && (
+          <section className="padCard" aria-label="Last launch">
+            <h3>
+              {last.intent.input.name}: {last.status}
+            </h3>
+            <p className="padSmall">{last.detail}</p>
+            <p className="padSmall">
+              Mint {last.mint.slice(0, 6)}…{last.mint.slice(-4)} <CopyButton value={last.mint} />
+            </p>
+            <div className="padRow">
+              <Link
+                href={
+                  'https://explorer.solana.com/tx/' +
+                  encodeURIComponent(last.signature) +
+                  '?cluster=devnet'
+                }
               >
-                <label>
-                  Token name
-                  <input
-                    placeholder="Your token name"
-                    value={name}
-                    spellCheck={false}
-                    onChange={(e) => {
-                      setName(e.target.value)
-                      setError('')
-                    }}
-                  />
-                </label>
-                <label>
-                  Ticker
-                  <input
-                    placeholder="TOKEN"
-                    value={symbol}
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    onChange={(e) => {
-                      setSymbol(e.target.value)
-                      setError('')
-                    }}
-                  />
-                </label>
-                {error && <div role="alert">{error}</div>}
-                <button type="submit">
-                  Start a launch <ArrowRight size={18} />
+                View on Explorer
+              </Link>
+              {unsettled(last) && (
+                <button
+                  className="padText"
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() =>
+                    run('Checking…', async () => setLast(await kit!.refreshReceipt(last.signature)))
+                  }
+                >
+                  Check status
                 </button>
-                <small>No wallet needed to draft. Test tokens only.</small>
-              </form>
+              )}
             </div>
-            <Coin ticker={validTicker ? ticker : ''} />
+          </section>
+        )}
+
+        <p className="padSmall">
+          Need test SOL? <Link href="https://devnetfaucet.org">Get some free</Link>
+        </p>
+        <p className="padSmall">
+          Experimental test site, not independently audited. Mainnet launches are not available yet. Never
+          enter a seed phrase.
+        </p>
+
+        <button
+          className="padAdvanced"
+          type="button"
+          aria-expanded={advanced}
+          aria-controls="padTools"
+          onClick={() => setAdvanced(!advanced)}
+        >
+          Advanced <ChevronDown size={16} />
+        </button>
+        {advanced && (
+          <div id="padTools" className="padTools">
+            <button
+              type="button"
+              onClick={() => {
+                const typed = { name: name.trim(), symbol: symbol.trim().toUpperCase() }
+                if (drafts.length && !typed.name && !typed.symbol) return nav('Launch studio')
+                start({ ...typed, ...(wallet ? { wallet } : {}) })
+              }}
+            >
+              Launch studio: drafts, test mint, allocations, receipts
+            </button>
+            <button type="button" onClick={() => nav('PactLock')}>
+              Vesting
+            </button>
+            <button type="button" onClick={() => nav('Commitments')}>
+              Commitments
+            </button>
+            <button type="button" onClick={() => nav('Overview')}>
+              Research
+            </button>
+            <button type="button" onClick={() => nav('Guide')}>
+              Guide
+            </button>
+            <WalletCheck />
           </div>
-        </section>
-        <section className="padProject" aria-labelledby="projectTitle">
-          <div className="padWidth padProjectInner">
-            <div className="padMark">
-              <img alt="" src="./vouchforge.svg" width="42" height="42" />
-            </div>
-            <div>
-              <h2 id="projectTitle">
-                VouchForge <span>Devnet preview</span>
-              </h2>
-              <p>Mainnet launches are not available yet. Draft and test your launch on Solana devnet.</p>
-            </div>
-          </div>
-        </section>
-        <section className="padWidth padTools" aria-label="Launch tools">
-          <button onClick={() => nav('PactLock')}>
-            <LockKeyhole />
-            <span>
-              <strong>Plan vesting</strong>Preview a Streamflow release schedule.
-            </span>
-            <ArrowUpRight />
-          </button>
-          <button onClick={() => nav('Commitments')}>
-            <ScrollText />
-            <span>
-              <strong>Track commitments</strong>Record milestones and link evidence.
-            </span>
-            <ArrowUpRight />
-          </button>
-          <button onClick={() => nav('Guide')}>
-            <BookOpen />
-            <span>
-              <strong>Read the guide</strong>Learn how to test a mint on devnet.
-            </span>
-            <ArrowUpRight />
-          </button>
-        </section>
+        )}
       </main>
     </div>
   )

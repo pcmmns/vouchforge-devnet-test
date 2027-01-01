@@ -1,496 +1,175 @@
 .pad {
-  --night: #050b0e;
   --accent: #45e8dc;
   min-height: 100vh;
-  background: #081215;
+  background: #071114;
   color: #eef9f8;
-}
-.padWidth {
-  width: min(1160px, 89%);
-  margin: auto;
+  font-size: 15px;
 }
 .padHeader,
-.padHero {
-  background: var(--night);
-  color: #fcfcf9;
+.padMain {
+  width: min(460px, 90%);
+  margin: auto;
 }
 .padHeader {
-  position: relative;
-  z-index: 1;
-  border-bottom: 1px solid #ffffff16;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
 }
-.padBar,
-.padBar nav,
-.padNet,
-.padProjectInner,
-.padLinks,
-.padMint,
-.padTools {
+.padHeader .padBrand {
   display: flex;
   align-items: center;
-}
-.padBar {
-  height: 78px;
-  gap: clamp(25px, 5vw, 84px);
-}
-.padBar .padBrand {
+  gap: 9px;
   font:
-    700 22px Manrope,
+    700 20px Manrope,
     sans-serif;
   color: white;
-  letter-spacing: -0.045em;
-  gap: 10px;
 }
-.padBrand b,
-.padIntro h1 span {
+.padBrand b {
   color: var(--accent);
-}
-.padBar nav {
-  height: 100%;
-  gap: clamp(20px, 2.45vw, 40px);
-}
-.padBar nav a,
-.padBar nav button {
-  height: 100%;
-  color: #c3c5cc;
-  font:
-    500 14px Inter,
-    sans-serif;
-}
-.padBar nav a[aria-current] {
-  box-shadow: inset 0 -2px var(--accent);
-  color: #fff;
-}
-.padBar a:hover,
-.padBar button:hover:not(:disabled) {
-  color: var(--accent);
-}
-.padWorkspace {
-  margin-left: auto;
-  border: 1px solid #ffffff36;
-  border-radius: 9px;
-  height: 39px;
-  padding: 0 16px;
-  color: #f3f4f6;
-}
-.padMenu {
-  display: none;
-}
-.padHero {
-  overflow: hidden;
-  position: relative;
-  background: radial-gradient(ellipse at 75% 46%, #0c3032 0%, #071315 36%, #050b0e 75%);
-}
-.padHero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 44% 78% at 75% 46%, black, transparent);
-}
-.padGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  position: relative;
-  padding: clamp(46px, 4.4vw, 75px) 0;
-}
-.padIntro {
-  position: relative;
-  z-index: 1;
 }
 .padNet {
-  color: #ced1d9;
-  font:
-    12px DM,
-    monospace;
-  letter-spacing: 0.135em;
-  text-transform: uppercase;
-  gap: 10px;
+  color: var(--accent);
+  border: 1px solid #45e8dc66;
+  border-radius: 99px;
+  padding: 3px 11px;
+  font-size: 12px;
 }
-.padIntro h1 {
-  margin: 20px 0 17px;
-  font-size: clamp(43px, 5vw, 67px);
-  letter-spacing: -0.057em;
-  line-height: 1.08;
-}
-.padIntro p {
-  font-size: clamp(16px, 1.3vw, 18px);
-  color: #b6bbc6;
-  line-height: 1.55;
-  max-width: 440px;
-  letter-spacing: -0.01em;
-}
-.padIntro .padWallet {
-  margin-top: 20px;
-  padding: 0 18px;
-  height: 44px;
-  background: #243c3d;
-  border: 1px solid #45e8dc;
-  color: #e8fffc;
-}
-.padIntro .padWallet:hover:not(:disabled) {
-  background: #315553;
-  color: #fff;
-}
-.padWalletStatus,
-.padWalletError {
-  margin-top: 9px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.padWalletStatus { color: #a4e9dc; }
-.padWalletError { color: #ffb690; }
-.padIntro form {
-  margin-top: 29px;
+.padMain {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32%;
-  gap: 18px 13px;
-  max-width: 455px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 0 40px;
 }
-.padIntro label {
+.padMain h1 {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+}
+.padLead,
+.padSmall {
+  margin: 0;
+  color: #a9bec0;
+}
+.padSmall {
   font-size: 13px;
-  color: #ecedf1;
-  display: grid;
-  gap: 7px;
 }
-.padIntro input {
+.padForm {
+  display: grid;
+  gap: 14px;
+}
+.padForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+/* 16px inputs stop iPhone Safari zooming on focus. */
+.padForm input {
   width: 100%;
-  border: 1px solid #41444a;
-  border-radius: 9px;
-  background: #202328;
-  padding: 0 15px;
-  font-size: 16px;
-  color: white;
   height: 50px;
+  padding: 0 14px;
+  border: 1px solid #41555a;
+  border-radius: 10px;
+  background: #142226;
+  color: white;
+  font-size: 16px;
 }
-.padIntro input::placeholder {
-  color: #979ba4;
+.pad :is(.padPrimary, .padSecondary, .padAdvanced) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  border-radius: 10px;
+  font-weight: 700;
 }
-.padIntro input:focus {
-  border-color: #45e8dc;
-  outline: 1px solid #45e8dc;
-}
-.padIntro form :is(button, small, [role='alert']) {
-  grid-column: 1/-1;
-}
-.padIntro button {
+.pad .padPrimary {
+  width: 100%;
   background: var(--accent);
   color: #03201f;
-  border-radius: 9px;
-  height: 52px;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 12px;
 }
-.padIntro button:hover:not(:disabled) {
-  color: #03201f;
-  background: #a0fff3;
+.pad .padSecondary {
+  border: 1px solid var(--accent);
+  color: #e8fffc;
 }
-.padIntro small {
-  margin-top: -6px;
-  color: #a5a9b1;
-  text-align: center;
+.pad .padAdvanced {
+  border: 1px solid #ffffff30;
+  color: #c9dcde;
 }
-.padIntro [role='alert'] {
+.pad :is(a, .padText) {
+  color: #9af4e9;
+}
+.pad .padText {
+  min-height: 40px;
+}
+.padConnected {
+  margin: 0;
+  color: #a4e9dc;
+}
+.padStatus {
+  margin: 0;
+}
+.padError {
+  margin: 0;
   color: #ffb690;
-  font-size: 13px;
+  overflow-wrap: anywhere;
 }
-.padCoin {
-  position: absolute;
-  right: -2%;
-  width: 53%;
-  height: auto;
-  max-height: 99%;
-  pointer-events: none;
-}
-.padProject {
-  background: #0c1a1d;
-  border-top: 1px solid #2bded224;
-  border-bottom: 1px solid #2bded224;
-}
-.padProjectInner {
-  gap: 22px;
-  padding: 34px 0;
-}
-.padMark {
-  width: 66px;
-  height: 66px;
-  flex: none;
-  border-radius: 50%;
+.padCard {
   display: grid;
-  place-items: center;
-  background: #071114;
-  box-shadow:
-    inset 0 0 0 2px #071114,
-    inset 0 0 0 3px #21cfc3;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  background: #0d1c20;
+  overflow-wrap: anywhere;
 }
-.padProject h2 {
-  font-size: 24px;
+.padCard :is(h2, h3) {
+  margin: 0;
+}
+.padCard h2 span {
+  color: var(--accent);
+}
+.padCard dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.padCard dt {
+  color: #a9bec0;
+}
+.padCard dd {
+  margin: 0;
+  text-align: right;
+}
+.padCard summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.padRow {
   display: flex;
-  gap: 14px;
+  justify-content: space-between;
   align-items: center;
 }
-.padProject h2 span {
-  color: #a3babd;
-  font:
-    11px DM,
-    monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  padding-left: 14px;
-  border-left: 1px solid #355355;
-}
-.padProject p {
-  color: #bbcccd;
-  margin-top: 5px;
-}
-.padMint {
-  margin-top: 6px;
-  gap: 6px;
-  font:
-    12px DM,
-    monospace;
-  color: #a1b8bb;
-}
-.padLinks {
-  flex: none;
-  margin-left: auto;
-  gap: 23px;
-}
-.padLinks a {
-  flex: none;
-  font-size: 13px;
-  color: #9af4e9;
-  white-space: nowrap;
-}
-.padLinks a:last-child {
-  background: #153639;
-  color: #e7fffc;
-  border-radius: 8px;
-  height: 42px;
-  padding: 0 17px;
-  gap: 10px;
-}
-.padLinks a:first-child:hover {
-  text-decoration: underline;
-}
-.padLinks a:last-child:hover {
-  background: #205052;
-}
 .padTools {
-  padding: 40px 0 56px;
-  gap: 4%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-.padTools button {
-  flex: 1;
+.padTools > button {
+  padding: 13px 14px;
+  border-radius: 10px;
+  background: #102328;
+  color: #eef9f8;
   text-align: left;
   white-space: normal;
-  align-items: flex-start;
-  gap: 13px;
-  justify-content: flex-start;
-  line-height: 1.55;
-  color: #a6bbbd;
 }
-.padTools strong {
-  font:
-    700 17px Manrope,
-    sans-serif;
-  color: #effafa;
-  display: block;
-  margin-bottom: 5px;
-  letter-spacing: -0.02em;
+.pad :is(.recordJson, .recordJson pre, .recordJson .fine) {
+  color: #c9dcde;
+  background: transparent;
 }
-.padTools button svg:first-child {
-  color: #45e8dc;
-  width: 21px;
-}
-.padTools button svg:last-child {
-  width: 16px;
-  margin-left: auto;
-}
-.padTools button:hover:not(:disabled) strong {
-  text-decoration: underline;
-}
-@media (max-width: 1000px) {
-  .padWidth {
-    width: 92%;
-  }
-  .padBar {
-    gap: 26px;
-  }
-  .padGrid {
-    grid-template-columns: 52% 48%;
-  }
-  .padCoin {
-    width: 52%;
-    right: -4%;
-  }
-  .padLinks {
-    gap: 14px;
-  }
-  .padProjectInner {
-    gap: 15px;
-  }
-}
-@media (max-width: 830px) {
-  .padBar {
-    height: auto;
-    min-height: 68px;
-    padding: 14px 0;
-    gap: 0 18px;
-    flex-wrap: wrap;
-  }
-  .padBar nav {
-    display: none;
-  }
-  .padMenu {
-    display: flex;
-  }
-  .padBar nav.expanded {
-    display: grid;
-    order: 3;
-    flex-basis: 100%;
-    background: #0b1d1f;
-    width: 100%;
-    height: auto;
-    gap: 0;
-    margin-top: 14px;
-  }
-  .padBar nav :is(button, a) {
-    height: 49px;
-    padding-left: 5%;
-    border-bottom: 1px solid #ffffff18;
-    justify-content: flex-start;
-  }
-  .padBar nav a[aria-current] {
-    box-shadow: none;
-    color: var(--accent);
-  }
-  .padProjectInner {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: start;
-  }
-  .padLinks {
-    grid-column: 2;
-    margin: 0;
-    gap: 20px;
-  }
-  .padTools {
-    display: grid;
-    gap: 26px;
-  }
-  .padIntro h1 {
-    font-size: 5.28vw;
-  }
-}
-@media (max-width: 680px) {
-  .padWidth {
-    width: 89%;
-  }
-  .padBar {
-    min-height: 64px;
-    gap: 0 14px;
-  }
-  .padBar .padBrand {
-    gap: 6px;
-    font-size: 19px;
-  }
-  .padBrand img {
-    width: 29px;
-    height: 29px;
-  }
-  .padWorkspace {
-    padding: 0 9px;
-    font-size: 12px;
-    height: 34px;
-  }
-  .padGrid {
-    display: block;
-    padding: 38px 0 32px;
-  }
-  .padIntro h1 {
-    font-size: clamp(32px, 7.35vw, 46px);
-    margin: 16px 0;
-    max-width: 65%;
-  }
-  .padCoin {
-    width: 48%;
-    right: -10%;
-    top: 12px;
-    max-height: 181px;
-  }
-  .padIntro p {
-    font-size: 15px;
-    max-width: 96%;
-  }
-  .padIntro form {
-    margin-top: 21px;
-    gap: 14px 10px;
-    max-width: none;
-  }
-  .padIntro input {
-    padding: 0 10px;
-    height: 46px;
-  }
-  .padIntro button {
-    height: 48px;
-  }
-  .padNet {
-    font-size: 11px;
-  }
-  .padProjectInner {
-    padding: 27px 0;
-    gap: 14px;
-  }
-  .padMark {
-    width: 46px;
-    height: 46px;
-  }
-  .padMark img {
-    width: 29px;
-    height: 29px;
-  }
-  .padProject h2 {
-    font-size: 21px;
-  }
-  .padProject p {
-    font-size: 13px;
-  }
-  .padMint {
-    font-size: 10px;
-  }
-  .padLinks {
-    grid-column: 1/-1;
-    margin: 3px 0 0;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .padLinks a:first-child {
-    flex: 1;
-  }
-  .padTools {
-    padding: 29px 0;
-  }
-}
-@media (max-width: 420px) {
-  .padCoin {
-    top: 31px;
-    right: -8%;
-  }
-  .padWorkspace svg {
-    display: none;
-  }
-  .padIntro h1 {
-    max-width: 61%;
-    font-size: 8.7vw;
-  }
-  .padMint {
-    flex-wrap: wrap;
-    gap: 3px;
-  }
+.pad .walletReadiness .btn {
+  color: #181e25;
+  background: #eef9f8;
 }

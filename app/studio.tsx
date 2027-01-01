@@ -27,6 +27,8 @@ import {
   type Commitment,
   digest,
   download,
+  pumpRecord,
+  testMetadataUri,
   validate,
   validHttps,
 } from '../lib/book'
@@ -673,11 +675,7 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & 
                   className="btn"
                   onClick={() =>
                     // Token-2022 is what Pump creates, so the classic choice must not hide the URL.
-                    save({
-                      ...d,
-                      classic: false,
-                      uri: 'https://pcmmns.github.io/vouchforge-devnet-test/test-token.json',
-                    })
+                    save({ ...d, classic: false, uri: testMetadataUri })
                   }
                 >
                   Use test metadata and save
@@ -686,7 +684,7 @@ export function Studio(props: Props & { seed?: Pick<Draft, 'name' | 'symbol'> & 
               <Devnet
                 {...props}
                 ownerCheck={d.wallet}
-                record={{ action: 'Pump.fun devnet create', name: d.name, symbol: d.symbol, uri: d.uri }}
+                record={pumpRecord(d.name, d.symbol, d.uri)}
                 label="Pump.fun devnet launch"
                 summary="Create a Pump.fun Token-2022 token on Solana devnet with a fixed supply of 1 billion tokens. Review the metadata and simulated costs; this does not create a mainnet token."
                 disabled={

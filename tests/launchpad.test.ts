@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Page, { entryView } from '../app/page'
 import { studioDraft } from '../app/studio'
+import { tokenInput } from '../app/launchpad'
 import { initial } from '../lib/book'
 import { PACT, USDC } from '../lib/feeds'
 import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
@@ -14,12 +15,14 @@ test('launchpad starts with a token draft and a clear devnet notice, without a s
   const html = renderToStaticMarkup(createElement(Page))
   assert.match(html, /Launch your token/)
   assert.match(html, /Solana devnet/)
-  assert.match(html, /Start a launch/)
+  assert.match(html, /Launch on devnet/)
   assert.match(html, /Connect Phantom/)
   assert.match(html, /Token name/)
   assert.match(html, /Ticker/)
-  assert.match(html, /Research/)
+  assert.match(html, /Advanced/)
   assert.match(html, /Mainnet launches are not available yet/)
+  // Everything else stays out of the way until Advanced is opened.
+  assert.doesNotMatch(html, /Research|Vesting|Commitments/)
   assert.doesNotMatch(html, /PactLaunch|\$PACT/i)
   assert.doesNotMatch(
     html,
@@ -58,6 +61,14 @@ test('starting from the homepage creates a new draft, while My drafts reopens th
   const connected = studioDraft(book, { name: 'New', symbol: 'NEW', wallet: 'connected-address' })
   assert.equal(connected.wallet, 'connected-address')
   assert.equal(book.drafts[0].wallet, old.wallet)
+})
+
+test('one-screen launch normalises the token and rejects input Pump would refuse', () => {
+  assert.deepEqual(tokenInput('  My coin ', ' $test '), { name: 'My coin', symbol: 'TEST', error: '' })
+  assert.match(tokenInput('', 'TEST').error, /name/)
+  assert.match(tokenInput('é'.repeat(17), 'TEST').error, /32 bytes/)
+  assert.match(tokenInput('Coin', 'A').error, /ticker/)
+  assert.match(tokenInput('Coin', 'TOO-LONG').error, /ticker/)
 })
 
 test('wallet changes invalidate connection state and listeners can be removed', () => {

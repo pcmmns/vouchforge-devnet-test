@@ -119,6 +119,14 @@ export async function digest(v: object) {
   const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(v)))
   return [...new Uint8Array(raw)].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
+export const testMetadataUri = 'https://pcmmns.github.io/vouchforge-devnet-test/test-token.json'
+// Both launch screens must hash the same shape, or duplicate prevention misses a repeat.
+export const pumpRecord = (name: string, symbol: string, uri: string) => ({
+  action: 'Pump.fun devnet create',
+  name,
+  symbol,
+  uri,
+})
 export function validate(d: Draft) {
   const decimals = Number(d.decimals)
   if (!d.name.trim() || new TextEncoder().encode(d.name).length > 32 || !/^[A-Z0-9]{2,10}$/.test(d.symbol))
