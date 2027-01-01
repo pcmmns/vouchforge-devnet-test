@@ -1182,9 +1182,18 @@ export async function submitDevnet(q: Preview, approval: Approval): Promise<Rece
     const unsigned = Transaction.from(Buffer.from(q.base64, 'base64'));
     const expected = unsigned.serializeMessage();
     if (state.pump) unsigned.partialSign(state.pump.mintSigner);
-    const signed = Transaction.from(Buffer.from((await provider.signTransaction(unsigned)).serialize()));
-    if (!expected.equals(signed.serializeMessage()) || !signed.signature || !signed.verifySignatures())
-      throw Error('Wallet returned an unexpected transaction. No transaction was submitted.');
+    const signed = Transaction.from(
+      Buffer.from((await provider.signTransaction(unsigned)).serialize({
+        requireAllSignatures: false,
+        verifySignatures: false,
+      })),
+    );
+    if (!expected.equals(signed.serializeMessage()))
+      throw Error('Wallet changed the transaction details. No transaction was submitted.');
+    if (!signed.signature || signed.signatures.some(({ signature }) => !signature))
+      throw Error('Wallet returned a transaction missing a signature. No transaction was submitted.');
+    if (!signed.verifySignatures())
+      throw Error('Wallet returned an invalid transaction signature. No transaction was submitted.');
     await freshness(q, state.lock);
     const signature = bs58.encode(signed.signature);
     const messageHash = await hashMessage(expected);

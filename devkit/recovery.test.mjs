@@ -35,6 +35,8 @@ function fixture(t) {
     drop: false,
     timeout: false,
     corrupt: false,
+    missingSignature: false,
+    invalidSignature: false,
     paused: 0,
     switched: false,
     replaced: false,
@@ -63,6 +65,8 @@ function fixture(t) {
       if (opts.replaced) window.phantom.solana = { ...wallet };
       if (opts.switched) wallet.publicKey = Keypair.generate().publicKey;
       tx.sign(signer);
+      if (opts.missingSignature) tx.signatures[0].signature = null;
+      if (opts.invalidSignature) tx.signatures[0].signature[0] ^= 1;
       return tx;
     },
   };
@@ -349,7 +353,9 @@ for (const [name, flag, value, error] of [
   ['the release is paused during approval', 'paused', 2, /Signing paused/],
   ['the active provider is replaced with the same account', 'replaced', true, /changed/],
   ['the wallet account switches', 'switched', true, /changed/],
-  ['the signed transaction has changed', 'corrupt', true, /unexpected transaction/],
+  ['the signed transaction has changed', 'corrupt', true, /Wallet changed the transaction details/],
+  ['the wallet returns no signature', 'missingSignature', true, /missing a signature/],
+  ['the wallet returns an invalid signature', 'invalidSignature', true, /invalid transaction signature/],
 ]) {
   test('no broadcast after signing when ' + name, async (t) => {
     const { opts, saved, submit } = fixture(t);
