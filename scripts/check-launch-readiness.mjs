@@ -84,6 +84,27 @@ export async function checkLaunchReadiness(fetcher = fetch, log = console.log) {
     expect(result.value.data?.parsed?.type === 'mint', 'account is not a parsed token mint')
     return `${mint} exists on devnet; this does not verify its launch transaction`
   })
+  await check('Pump launch transaction', async () => {
+    const signatures = await solana('getSignaturesForAddress', [mint, { limit: 20, commitment: 'confirmed' }])
+    expect(Array.isArray(signatures) && signatures.length, 'no transaction history was returned')
+    for (const entry of signatures) {
+      if (entry.err) continue
+      const tx = await solana('getTransaction', [
+        entry.signature,
+        { encoding: 'jsonParsed', commitment: 'confirmed', maxSupportedTransactionVersion: 0 },
+      ])
+      const message = tx?.transaction?.message
+      const keys = message?.accountKeys ?? []
+      const instructions = message?.instructions ?? []
+      if (
+        tx?.meta?.err === null &&
+        keys.some((key) => (typeof key === 'string' ? key : key.pubkey) === mint) &&
+        instructions.some((instruction) => instruction.programId === '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P')
+      )
+        return `confirmed successful Pump transaction ${entry.signature} at slot ${tx.slot}; wallet and creation still require review`
+    }
+    throw Error('no successful Pump transaction found in recent mint history')
+  })
   return failures
 }
 

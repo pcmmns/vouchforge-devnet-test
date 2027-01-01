@@ -15,10 +15,10 @@ function fakeFetch({ oldWorker = false, missingMint = false } = {}) {
     if (url.includes('/m/')) return new Response('', { status: 404 })
     if (url === 'https://api.devnet.solana.com') {
       const { method } = JSON.parse(init.body)
-      const result =
-        method === 'getGenesisHash'
-          ? 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
-          : {
+      let result
+      if (method === 'getGenesisHash') result = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
+      else if (method === 'getAccountInfo')
+        result = {
               value: missingMint
                 ? null
                 : {
@@ -26,6 +26,19 @@ function fakeFetch({ oldWorker = false, missingMint = false } = {}) {
                     data: { parsed: { type: 'mint' } },
                   },
             }
+      else if (method === 'getSignaturesForAddress') result = [{ signature: 'test-signature', err: null }]
+      else if (method === 'getTransaction')
+        result = {
+          slot: 123,
+          meta: { err: null },
+          transaction: {
+            message: {
+              accountKeys: [{ pubkey: '5dtwHvTo2BkD9XUKY9RGeG9NWtecdBvTx7EWkcS8yRb1' }],
+              instructions: [{ programId: '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P' }],
+            },
+          },
+        }
+      else throw Error(`Unexpected RPC method: ${method}`)
       return Response.json({ jsonrpc: '2.0', id: 1, result })
     }
     throw Error(`Unexpected request: ${url}`)
@@ -35,7 +48,7 @@ function fakeFetch({ oldWorker = false, missingMint = false } = {}) {
 test('launch readiness checks pass only when public services and mint respond as expected', async () => {
   const messages = []
   assert.equal(await checkLaunchReadiness(fakeFetch(), (message) => messages.push(message)), 0)
-  assert.equal(messages.length, 5)
+  assert.equal(messages.length, 6)
   assert.ok(messages.every((message) => message.startsWith('PASS ')))
 })
 
