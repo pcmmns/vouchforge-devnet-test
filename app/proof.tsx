@@ -70,6 +70,10 @@ export function Proof({ mint }: { mint: string }) {
             <h2>
               {facts.name} <span>${facts.symbol}</span>
             </h2>
+            <label className="padCurve">
+              Bonding curve sold: {facts.progress}%
+              <progress max={100} value={facts.progress} />
+            </label>
             <dl>
               {factRows(facts).map(([label, value, good]) => (
                 <div key={label}>

@@ -135,6 +135,9 @@ test('proof facts come from the chain accounts and reject non-Pump addresses', a
   assert.equal(facts.creator, input.owner);
   assert.equal(facts.creatorPercent, 25);
   assert.equal(facts.curvePercent, 50);
+  assert.equal(facts.progress, 0);
+  const half = await postLaunchFixture({ curve: { realTokenReserves: new BN('396550000000000') } });
+  assert.equal((await readPumpFacts(mint, half.mintInfo, half.curveInfo, held)).progress, 50);
   assert.equal(facts.mintAuthority, null);
   assert.equal(facts.supply, (pumpSupply / 1_000_000n).toString());
   await assert.rejects(readPumpFacts(mint, null, curveInfo, held), /No Pump.fun token/);

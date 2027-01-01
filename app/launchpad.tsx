@@ -45,6 +45,7 @@ export function Launchpad({
   const [busy, setBusy] = useState('')
   const [review, setReview] = useState<{ preview: Preview; hash: string }>()
   const [last, setLast] = useState<Receipt>()
+  const [earlier, setEarlier] = useState<Receipt[]>([])
   const [advanced, setAdvanced] = useState(false)
   const [kit, setKit] = useState<Kit>()
   // Bumped whenever a pending approval must no longer be honoured.
@@ -57,7 +58,9 @@ export function Launchpad({
       if (!loaded) return
       try {
         const pumps = loaded.receipts().filter((r) => r.intent.kind === 'pump')
-        setLast(pumps.sort((a, b) => b.submittedAt - a.submittedAt)[0])
+        const [newest, ...rest] = pumps.sort((a, b) => b.submittedAt - a.submittedAt)
+        setLast(newest)
+        setEarlier(rest.filter((r) => !['failed', 'expired'].includes(r.status)).slice(0, 5))
       } catch (e) {
         setError(errorText(e))
       }
@@ -172,23 +175,30 @@ export function Launchpad({
             Vouch<b>Forge</b>
           </span>
         </a>
-        <span className="padNet">Devnet only</span>
-      </header>
-      <main className="padMain">
-        <h1>Launch your token</h1>
-        <p className="padLead">
-          A Pump.fun test launch on Solana devnet, with a proof page you can share. No real money.
-        </p>
-
         {wallet ? (
-          <p className="padConnected" role="status">
-            Phantom connected: {wallet.slice(0, 4)}…{wallet.slice(-4)}
-          </p>
+          <span className="padPill padConnected" role="status">
+            <span className="padSr">Phantom connected </span>
+            {wallet.slice(0, 4)}…{wallet.slice(-4)}
+          </span>
         ) : (
-          <button className="padSecondary" type="button" disabled={!kit || !!busy} onClick={connect}>
+          <button className="padPill" type="button" disabled={!kit || !!busy} onClick={connect}>
             Connect Phantom
           </button>
         )}
+      </header>
+      <main className="padMain">
+        <div className="padHero">
+          <span className="padNet">Devnet only</span>
+          <h1>Launch your token</h1>
+          <p className="padLead">
+            A Pump.fun test launch on Solana devnet, with a proof page you can share. No real money.
+          </p>
+          <ul className="padChips">
+            <li>1B supply</li>
+            <li>No mint authority</li>
+            <li>Proof page</li>
+          </ul>
+        </div>
 
         {p && token ? (
           <section className="padCard" aria-label="Confirm launch">
@@ -238,6 +248,20 @@ export function Launchpad({
               launch()
             }}
           >
+            <div className="padToken" aria-hidden="true">
+              <span className="padAvatar">
+                {picture ? (
+                  <img src={picture} alt="" />
+                ) : (
+                  symbol.trim().replace(/^\$/, '').charAt(0).toUpperCase() || '?'
+                )}
+              </span>
+              <span>
+                <strong>{name.trim() || 'Your token'}</strong>
+                <small>${symbol.trim().replace(/^\$/, '').toUpperCase() || 'TICKER'}</small>
+              </span>
+              <em>Preview</em>
+            </div>
             <label>
               Token name
               <input
@@ -337,6 +361,27 @@ export function Launchpad({
                 </button>
               )}
             </div>
+          </section>
+        )}
+
+        {earlier.length > 0 && (
+          <section className="padCard" aria-label="Earlier launches">
+            <h3>Earlier launches</h3>
+            <ul className="padHistory">
+              {earlier.map(
+                (r) =>
+                  r.intent.kind === 'pump' && (
+                    <li key={r.signature}>
+                      <a href={proofPath(r.mint)}>
+                        <span>
+                          {r.intent.input.name} <small>${r.intent.input.symbol}</small>
+                        </span>
+                        <small>{r.status} →</small>
+                      </a>
+                    </li>
+                  ),
+              )}
+            </ul>
           </section>
         )}
 

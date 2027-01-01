@@ -23,6 +23,8 @@ export interface PumpFacts {
   creator: string;
   creatorPercent: number;
   curvePercent: number;
+  /** Share of the curve's sale allocation already bought, 0–100. */
+  progress: number;
   complete: boolean;
 }
 export function receipts(): Receipt[] {

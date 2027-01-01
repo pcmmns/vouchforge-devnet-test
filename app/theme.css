@@ -28,8 +28,18 @@ button:hover:not(:disabled) {
   background: #0d1c20;
   border-color: var(--line);
 }
+body {
+  background:
+    radial-gradient(700px 480px at 100% 0, #9b7bff24, transparent 70%) no-repeat,
+    radial-gradient(600px 480px at 0 12%, #45e8dc1c, transparent 70%) no-repeat, #05090f;
+}
+.mast {
+  background: #05090fee;
+}
 .panel {
-  border-radius: 14px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #101a27, #0a111a);
+  border-color: #8fd8ff2b;
 }
 .btn,
 .icon,
@@ -59,9 +69,9 @@ select {
 }
 .btn.primary,
 .btn.primary:hover:not(:disabled) {
-  background: #45e8dc;
-  border-color: #45e8dc;
-  color: #03201f;
+  background: linear-gradient(100deg, #45e8dc, #6fb6ff 55%, #b48cff);
+  border-color: transparent;
+  color: #03141c;
 }
 /* 16px inputs stop iPhone Safari zooming on focus. */
 .field input,

@@ -158,6 +158,9 @@ export async function verifyPumpCreate(
   return curveToken.amount.toString();
 }
 
+// Pump.fun sells 793.1M tokens (6 decimals) on the curve before graduation.
+const pumpSaleAllocation = 793_100_000_000_000n;
+
 /** Read-only public facts about an existing Pump token. Not a safety rating. */
 export async function readPumpFacts(
   mint: PublicKey,
@@ -190,6 +193,9 @@ export async function readPumpFacts(
     creator: curve.creator.toBase58(),
     creatorPercent,
     curvePercent,
+    progress: curve.complete
+      ? 100
+      : Math.max(0, Number(((pumpSaleAllocation - BigInt(curve.realTokenReserves.toString())) * 10_000n) / pumpSaleAllocation) / 100),
     complete: curve.complete,
   };
 }

@@ -1,9 +1,173 @@
 .pad {
   --accent: #45e8dc;
+  --violet: #9b7bff;
+  --glow: linear-gradient(100deg, #45e8dc, #6fb6ff 55%, #b48cff);
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background: #071114;
+  background:
+    radial-gradient(600px 420px at 100% 0, #9b7bff2b, transparent 70%),
+    radial-gradient(520px 420px at 0 12%, #45e8dc24, transparent 70%), #05090f;
   color: #eef9f8;
   font-size: 15px;
+}
+/* Faint perspective-style grid that fades out down the page. */
+.pad::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 640px;
+  z-index: -1;
+  background:
+    linear-gradient(#8fd8ff12 1px, transparent 1px) 0 0 / 100% 34px,
+    linear-gradient(90deg, #8fd8ff12 1px, transparent 1px) 50% 0 / 34px 100%;
+  mask-image: linear-gradient(#000, transparent);
+}
+.padHero {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.padMain .padHero h1 {
+  font-size: clamp(36px, 11vw, 46px);
+  line-height: 1.05;
+  background: var(--glow);
+  background-clip: text;
+  color: transparent;
+}
+.padChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.padChips li {
+  padding: 5px 11px;
+  border: 1px solid #ffffff1f;
+  border-radius: 99px;
+  background: #ffffff0a;
+  color: #cfe6ee;
+  font-size: 12px;
+}
+.pad .padPill {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid #45e8dc80;
+  border-radius: 99px;
+  background: #45e8dc14;
+  color: #e8fffc;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pad .padConnected {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.padConnected::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5dffb0;
+  box-shadow: 0 0 10px #5dffb0;
+}
+.padSr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.padToken {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #ffffff17;
+}
+.padToken > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+.padToken small {
+  color: var(--accent);
+  font-size: 13px;
+}
+.padToken em {
+  color: #8aa1ad;
+  font-size: 11px;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.padAvatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--glow);
+  box-shadow: 0 0 24px #45e8dc55;
+  color: #03141c;
+  font:
+    800 24px Manrope,
+    sans-serif;
+}
+.padAvatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.padHistory {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pad .padHistory a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid #ffffff14;
+  color: #eef9f8;
+}
+.padHistory small {
+  color: #8aa1ad;
+}
+.padCurve {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: #a9bec0;
+}
+.padCurve progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #ffffff17;
+}
+.padCurve progress::-webkit-progress-bar {
+  background: #ffffff17;
+}
+.padCurve progress::-webkit-progress-value {
+  background: var(--glow);
+}
+.padCurve progress::-moz-progress-bar {
+  background: var(--glow);
 }
 .padHeader,
 .padMain {
@@ -57,6 +221,14 @@
 .padForm {
   display: grid;
   gap: 14px;
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  /* Gradient hairline around a glass panel. */
+  background:
+    linear-gradient(#0b121c, #0b121c) padding-box,
+    linear-gradient(150deg, #45e8dc88, #ffffff12 40%, #9b7bff88) border-box;
+  box-shadow: 0 20px 60px #00000066;
 }
 .padForm label {
   display: grid;
@@ -85,8 +257,13 @@
 }
 .pad .padPrimary {
   width: 100%;
-  background: var(--accent);
-  color: #03201f;
+  background: var(--glow);
+  color: #03141c;
+  box-shadow: 0 8px 30px #45e8dc40;
+}
+.pad .padPrimary:disabled {
+  opacity: 0.55;
+  box-shadow: none;
 }
 .pad .padSecondary {
   border: 1px solid var(--accent);
@@ -131,10 +308,6 @@
   border-radius: 12px;
   object-fit: cover;
 }
-.padConnected {
-  margin: 0;
-  color: #a4e9dc;
-}
 .padStatus {
   margin: 0;
 }
@@ -148,9 +321,9 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 18px;
-  border: 1px solid #ffffff24;
-  border-radius: 14px;
-  background: #0d1c20;
+  border: 1px solid #8fd8ff2b;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #101a27, #0a111a);
   overflow-wrap: anywhere;
 }
 .padCard :is(h2, h3) {
