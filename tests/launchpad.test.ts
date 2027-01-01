@@ -12,6 +12,7 @@ import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
 test('launchpad starts with a token draft and a clear devnet notice, without a scanner', () => {
   assert.equal(entryView('').view, 'Launchpad')
   assert.equal(entryView('?report=disclosures').view, 'Launchpad')
+  assert.deepEqual(entryView('?proof=' + USDC), { view: 'Proof', proof: USDC })
   const html = renderToStaticMarkup(createElement(Page))
   assert.match(html, /Launch your token/)
   assert.match(html, /Solana devnet/)

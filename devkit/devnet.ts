@@ -8,8 +8,23 @@ import {
   pumpProgramId,
   pumpTokenProgramId,
   pumpSupply,
+  readPumpFacts,
   verifyPumpCreate,
 } from './pump.js';
+export interface PumpFacts {
+  mint: string;
+  name: string;
+  symbol: string;
+  uri: string;
+  supply: string;
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  metadataAuthority: string | null;
+  creator: string;
+  creatorPercent: number;
+  curvePercent: number;
+  complete: boolean;
+}
 export function receipts(): Receipt[] {
   return listReceipts();
 }
@@ -676,6 +691,27 @@ async function viewOf(lock: Awaited<ReturnType<typeof loadStream>>): Promise<Str
 export async function inspectStream(address: string): Promise<StreamView> {
   await assertDevnet();
   return viewOf(await loadStream(address));
+}
+export async function inspectPump(address: string): Promise<PumpFacts> {
+  const mint = key(address);
+  await assertDevnet();
+  const { value } = await rpc<Value<(RpcAccount | null)[]>>('getMultipleAccounts', [
+    [mint.toBase58(), pumpCurvePda(mint).toBase58()],
+    { ...confirmed, ...encoding },
+  ]);
+  const [mintInfo, curveInfo] = value.map((raw) => (raw ? account(raw) : null));
+  return readPumpFacts(mint, mintInfo, curveInfo, async (owner) => {
+    const held = await rpc<Value<{ pubkey: string; account: RpcAccount }[]>>('getTokenAccountsByOwner', [
+      owner.toBase58(),
+      { mint: mint.toBase58() },
+      { ...confirmed, ...encoding },
+    ]);
+    return held.value.reduce(
+      (sum, x) =>
+        sum + unpackAccount(new PublicKey(x.pubkey), account(x.account), TOKEN_2022_PROGRAM_ID).amount,
+      0n,
+    );
+  });
 }
 export async function buildClaim(input: { stream: string; owner: string; amount: string }): Promise<Preview> {
   const owner = key(input.owner, true);

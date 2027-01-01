@@ -19,6 +19,7 @@ import {
   buildPumpUnsignedTransaction,
   pumpProgramId,
   pumpSupply,
+  readPumpFacts,
   simulatePumpDevnet,
   verifyPumpCreate,
 } from './types/pump.mjs';
@@ -124,6 +125,24 @@ async function postLaunchFixture(overrides = {}, launchInput = input) {
     curveTokenInfo: accountInfo(curveTokenData, TOKEN_2022_PROGRAM_ID, overrides.curveTokenInfo),
   };
 }
+
+test('proof facts come from the chain accounts and reject non-Pump addresses', async () => {
+  const mint = new PublicKey(input.mint);
+  const { mintInfo, curveInfo } = await postLaunchFixture();
+  const held = async (owner) => (owner.toBase58() === input.owner ? pumpSupply / 4n : pumpSupply / 2n);
+  const facts = await readPumpFacts(mint, mintInfo, curveInfo, held);
+  assert.equal(facts.name, input.name);
+  assert.equal(facts.creator, input.owner);
+  assert.equal(facts.creatorPercent, 25);
+  assert.equal(facts.curvePercent, 50);
+  assert.equal(facts.mintAuthority, null);
+  assert.equal(facts.supply, (pumpSupply / 1_000_000n).toString());
+  await assert.rejects(readPumpFacts(mint, null, curveInfo, held), /No Pump.fun token/);
+  await assert.rejects(
+    readPumpFacts(mint, mintInfo, { ...curveInfo, owner: PublicKey.default }, held),
+    /No Pump.fun token/,
+  );
+});
 
 test('Pump preview accepts simulated account costs but rejects costs above the cap', async (t) => {
   const owner = input.owner;

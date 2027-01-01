@@ -49,6 +49,7 @@ import { Studio, Profile, Promises, Locks } from './studio'
 import { Receipts } from './receipts'
 import { PactDisclosures } from './pact'
 import { Launchpad, type TokenIdentity } from './launchpad'
+import { Proof } from './proof'
 
 const menus = [
   {
@@ -249,6 +250,8 @@ const paths = new Map([
 
 export function entryView(search: string) {
   const params = new URLSearchParams(search)
+  const proof = params.get('proof')
+  if (proof) return { view: 'Proof', proof: proof.slice(0, 80) }
   const mint = params.get('mint')
   if (mint) {
     const display = mint.slice(0, 80)
@@ -262,6 +265,7 @@ export function entryView(search: string) {
 export default function Page() {
   const { book, setBook, status, ready } = useBook()
   const [launchSeed, setLaunchSeed] = useState<TokenIdentity>()
+  const [proof, setProof] = useState('')
   const [view, setView] = useState('Launchpad'),
     [tab, setTab] = useState('Checks'),
     [m, mint] = useState(USDC),
@@ -355,6 +359,7 @@ export default function Page() {
       const route = entryView(location.search)
       setLaunchSeed(undefined)
       setView(route.view)
+      setProof(route.proof || '')
       toggle(false)
       showExport(false)
       setTab(route.disclosures ? 'Disclosures' : 'Checks')
@@ -465,8 +470,8 @@ export default function Page() {
       )
     if (t === 'print') setTimeout(() => window.print(), 60)
   }
-  if (view === 'Launchpad')
-    return (
+  if (view === 'Proof') return <Proof mint={proof} />
+  if (view === 'Launchpad')    return (
       <Launchpad
         nav={nav}
         drafts={book.drafts}
@@ -482,7 +487,7 @@ export default function Page() {
   const isDev = ['Launch studio', 'PactLock', 'Commitments'].includes(view)
   return (
     <div
-      className="shell"
+      className={isDev ? 'shell dev' : 'shell'}
       onClick={() => {
         showExport(false)
         suggesting(false)

@@ -132,9 +132,17 @@
 }
 .padCard dl {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 16px;
+  gap: 8px;
   margin: 0;
+}
+.padCard dl,
+.padCard dl > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.padCard dl > div {
+  display: grid;
+  grid-column: 1/-1;
+  gap: 16px;
 }
 .padCard dt {
   color: #a9bec0;
@@ -142,6 +150,15 @@
 .padCard dd {
   margin: 0;
   text-align: right;
+}
+.padGood {
+  color: #6fe3b8;
+}
+.padBad {
+  color: #ff9b9d;
+}
+.pad a.padPrimary {
+  color: #03201f;
 }
 .padCard summary {
   padding: 8px 0;

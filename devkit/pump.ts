@@ -10,6 +10,7 @@ import { unpack as unpackMetadata } from '@solana/spl-token-metadata';
 import { Buffer } from 'buffer';
 import { PublicKey, Transaction, type AccountInfo, type TransactionInstruction } from '@solana/web3.js';
 import { assertDevnet, rpc } from './rpc.js';
+import type { PumpFacts } from './devnet.js';
 
 export type PumpCreateInput = {
   name: string;
@@ -155,6 +156,42 @@ export async function verifyPumpCreate(
   )
     throw Error('Pump bonding curve or initial token inventory differs from the reviewed launch.');
   return curveToken.amount.toString();
+}
+
+/** Read-only public facts about an existing Pump token. Not a safety rating. */
+export async function readPumpFacts(
+  mint: PublicKey,
+  mintInfo: AccountInfo<Buffer> | null,
+  curveInfo: AccountInfo<Buffer> | null,
+  balanceOf: (owner: PublicKey) => Promise<bigint>,
+): Promise<PumpFacts> {
+  if (!mintInfo || !curveInfo || !mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ||
+      !curveInfo.owner.equals(pumpProgramId))
+    throw Error('No Pump.fun token found at this address on devnet. New launches can take a few seconds.');
+  const token = unpackMint(mint, mintInfo, TOKEN_2022_PROGRAM_ID);
+  const bytes = getExtensionData(ExtensionType.TokenMetadata, token.tlvData);
+  if (!bytes || !token.isInitialized || !token.supply) throw Error('This token has no readable metadata.');
+  const metadata = unpackMetadata(bytes);
+  const curve = PUMP_SDK.decodeBondingCurve(curveInfo);
+  const percent = async (owner: PublicKey) => Number(((await balanceOf(owner)) * 10_000n) / token.supply) / 100;
+  const [creatorPercent, curvePercent] = await Promise.all([
+    percent(curve.creator),
+    percent(bondingCurvePda(mint)),
+  ]);
+  return {
+    mint: mint.toBase58(),
+    name: metadata.name,
+    symbol: metadata.symbol,
+    uri: metadata.uri,
+    supply: (token.supply / 10n ** BigInt(token.decimals)).toString(),
+    mintAuthority: token.mintAuthority?.toBase58() ?? null,
+    freezeAuthority: token.freezeAuthority?.toBase58() ?? null,
+    metadataAuthority: metadata.updateAuthority?.toBase58() ?? null,
+    creator: curve.creator.toBase58(),
+    creatorPercent,
+    curvePercent,
+    complete: curve.complete,
+  };
 }
 
 /**

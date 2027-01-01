@@ -1,3 +1,17 @@
+export interface PumpFacts {
+    mint: string;
+    name: string;
+    symbol: string;
+    uri: string;
+    supply: string;
+    mintAuthority: string | null;
+    freezeAuthority: string | null;
+    metadataAuthority: string | null;
+    creator: string;
+    creatorPercent: number;
+    curvePercent: number;
+    complete: boolean;
+}
 export declare function receipts(): Receipt[];
 import { type Schedule } from './schedule.js';
 export { vest, type Schedule } from './schedule.js';
@@ -137,6 +151,7 @@ export declare function buildMemo(input: Memo): Promise<Preview>;
 /** Streamflow V2 metadata PDA avoids a secondary signer. No revocation or transfer rights. */
 export declare function buildVesting(input: Vesting): Promise<Preview>;
 export declare function inspectStream(address: string): Promise<StreamView>;
+export declare function inspectPump(address: string): Promise<PumpFacts>;
 export declare function buildClaim(input: {
     stream: string;
     owner: string;

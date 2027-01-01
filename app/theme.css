@@ -1,0 +1,149 @@
+/* One dark theme for every screen, matching the launch page. */
+:root {
+  color-scheme: dark;
+  --ink: #eef9f8;
+  --sub: #a9bec0;
+  --bg: #071114;
+  --line: #ffffff1f;
+  --soft: #142226;
+  --jade: #45e8dc;
+}
+body,
+.mast,
+.sidebar {
+  background: var(--bg);
+  color: var(--ink);
+}
+.mast,
+.sidebar {
+  border-color: var(--line);
+}
+a:hover,
+button:hover:not(:disabled) {
+  color: #9af4e9;
+}
+.panel,
+.popover,
+.recordJson {
+  background: #0d1c20;
+  border-color: var(--line);
+}
+.panel {
+  border-radius: 14px;
+}
+.btn,
+.icon,
+.search,
+.search:focus-within,
+.search kbd,
+.field input,
+.field textarea,
+.receiptForm input,
+select {
+  background: var(--soft);
+  border-color: #41555a;
+  color: var(--ink);
+}
+.btn,
+.field input,
+.field textarea,
+select {
+  border-radius: 10px;
+}
+.btn:hover:not(:disabled),
+.icon:hover:not(:disabled),
+.popover button:hover:not(:disabled),
+.saved:hover:not(:disabled) {
+  background: #1c3136;
+  color: var(--ink);
+}
+.btn.primary,
+.btn.primary:hover:not(:disabled) {
+  background: #45e8dc;
+  border-color: #45e8dc;
+  color: #03201f;
+}
+/* 16px inputs stop iPhone Safari zooming on focus. */
+.field input,
+.field textarea,
+select {
+  font-size: 16px;
+}
+/* Token research search is noise while creating. */
+.shell.dev .search {
+  visibility: hidden;
+}
+.good {
+  color: #6fe3b8;
+}
+.bad {
+  color: #ff9b9d;
+}
+.warn {
+  color: #ffc36b;
+}
+.info {
+  color: #9cc2ff;
+}
+.unknown,
+.piecehead > svg,
+.network,
+.crumb,
+.metric > span,
+.metric > span svg,
+.legend > div > span,
+.field > span,
+.resultTip,
+.caseFile .piece p,
+.caseFile small,
+.caseEvent > span:first-child,
+.caseRow > span {
+  color: var(--sub);
+}
+.notice {
+  background: #2b2312;
+  border-color: #6a5320;
+  color: #ffd58a;
+}
+.notice svg {
+  color: #ffc36b;
+}
+.segment,
+.flag,
+th,
+tbody tr:hover,
+.avatar,
+.identity h1 span,
+.studioGrid .tradeBar,
+.allocation,
+.toast {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.segment button[aria-pressed='true'] {
+  background: #25444a;
+}
+.flag.warn {
+  background: #2b2312;
+  color: #ffc36b;
+}
+.flag.bad {
+  background: #331b1e;
+  color: #ff9b9d;
+}
+.flag.good {
+  background: #10302a;
+  color: #6fe3b8;
+}
+.flag.info {
+  background: #142640;
+  color: #9cc2ff;
+}
+.metric {
+  border-color: var(--line);
+}
+.tabs button[aria-pressed='true'],
+.steps button[aria-pressed='true'] {
+  border-color: #45e8dc;
+}

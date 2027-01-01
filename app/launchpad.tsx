@@ -6,6 +6,7 @@ import { currentPhantomAddress, watchSigner } from '../scripts/wallet-readiness'
 import type { Preview, Receipt } from '../lib/devnet.mjs'
 import { CopyableRecord, CopyButton, Link } from './report'
 import { Address } from './receipts'
+import { proofPath } from './proof'
 import { WalletCheck } from './wallet-check'
 
 export type TokenIdentity = Pick<Draft, 'name' | 'symbol'> & { wallet?: string }
@@ -166,7 +167,9 @@ export function Launchpad({
       </header>
       <main className="padMain">
         <h1>Launch your token</h1>
-        <p className="padLead">A Pump.fun test launch on Solana devnet. No real money.</p>
+        <p className="padLead">
+          A Pump.fun test launch on Solana devnet, with a proof page you can share. No real money.
+        </p>
 
         {wallet ? (
           <p className="padConnected" role="status">
@@ -278,6 +281,11 @@ export function Launchpad({
             <p className="padSmall">
               Mint {last.mint.slice(0, 6)}…{last.mint.slice(-4)} <CopyButton value={last.mint} />
             </p>
+            {!['failed', 'expired'].includes(last.status) && (
+              <a className="padSecondary" href={proofPath(last.mint)}>
+                Open proof page
+              </a>
+            )}
             <div className="padRow">
               <Link
                 href={
