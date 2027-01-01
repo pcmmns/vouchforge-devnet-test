@@ -14,6 +14,34 @@ const headers = {
 const reply = (status, body, type = 'text/plain', extra = {}) =>
   new Response(body, { status, headers: { ...headers, 'Content-Type': type, ...extra } })
 
+async function readBody(request) {
+  const reader = request.body?.getReader()
+  if (!reader) return ''
+  const chunks = []
+  let length = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    length += value.byteLength
+    if (length > maxBody) {
+      await reader.cancel().catch(() => {})
+      return
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(length)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
 function picture(data) {
   if (typeof data !== 'string') return
   let bytes
@@ -28,8 +56,11 @@ function picture(data) {
 
 async function upload(request, env, origin) {
   if (Number(request.headers.get('Content-Length')) > maxBody) return reply(413, 'Picture is too large.')
-  const text = await request.text()
-  if (text.length > maxBody) return reply(413, 'Picture is too large.')
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') ?? ''))
+    return reply(415, 'Send a JSON upload.')
+  const text = await readBody(request)
+  if (text === undefined) return reply(413, 'Picture is too large.')
+  if (text === null) return reply(400, 'Invalid request encoding.')
   let input
   try {
     input = JSON.parse(text)

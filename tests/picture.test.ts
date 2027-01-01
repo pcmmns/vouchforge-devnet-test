@@ -16,7 +16,11 @@ function service() {
   }
   const call = (path: string, init?: RequestInit) => worker.fetch(new Request(origin + path, init), env)
   const upload = (body: object, from = 'https://pcmmns.github.io') =>
-    call('/upload', { method: 'POST', headers: { Origin: from }, body: JSON.stringify(body) })
+    call('/upload', {
+      method: 'POST',
+      headers: { Origin: from, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
   return { store, call, upload }
 }
 
@@ -42,7 +46,26 @@ test('the picture service rejects other sites, non-JPEG and oversized uploads', 
   assert.equal((await upload({ ...token, image: html })).status, 400)
   const large = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(300_000)])
   assert.equal((await upload({ ...token, image: large.toString('base64') })).status, 400)
+  const oversizedBody = Buffer.alloc(320_000).toString('base64')
+  assert.equal((await upload({ ...token, image: oversizedBody })).status, 413)
   assert.equal(store.size, 0)
+})
+
+test('the picture service requires JSON and rejects invalid request encoding', async () => {
+  const { call, upload } = service()
+  const form = await call('/upload', {
+    method: 'POST',
+    headers: { Origin: 'https://pcmmns.github.io', 'Content-Type': 'text/plain' },
+    body: '{}',
+  })
+  assert.equal(form.status, 415)
+  const invalid = await call('/upload', {
+    method: 'POST',
+    headers: { Origin: 'https://pcmmns.github.io', 'Content-Type': 'application/json' },
+    body: new Uint8Array([0xff]),
+  })
+  assert.equal(invalid.status, 400)
+  assert.equal((await upload({ name: 'Test coin', symbol: 'TEST', image: jpeg })).status, 200)
 })
 
 test('only info files on our own service get a picture', () => {
