@@ -1,0 +1,92 @@
+import { pathToFileURL } from 'node:url'
+
+const site = 'https://pcmmns.github.io/vouchforge-devnet-test/'
+const worker = 'https://vouchforge-pictures.peyton-cummins.workers.dev'
+const rpc = 'https://api.devnet.solana.com'
+const mint = '5dtwHvTo2BkD9XUKY9RGeG9NWtecdBvTx7EWkcS8yRb1'
+const genesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
+
+async function request(fetcher, url, init = {}) {
+  return fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(20000) })
+}
+
+export async function checkLaunchReadiness(fetcher = fetch, log = console.log) {
+  let failures = 0
+  async function check(name, run) {
+    try {
+      log(`PASS ${name}: ${await run()}`)
+    } catch (error) {
+      failures++
+      log(`FAIL ${name}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+  const expect = (condition, message) => {
+    if (!condition) throw Error(message)
+  }
+  const solana = async (method, params) => {
+    const response = await request(fetcher, rpc, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    })
+    expect(response.ok, `RPC returned HTTP ${response.status}`)
+    const body = await response.json()
+    expect(body.jsonrpc === '2.0' && body.id === 1 && !body.error, `RPC ${method} failed`)
+    return body.result
+  }
+
+  await check('Preview site', async () => {
+    const response = await request(fetcher, site)
+    expect(response.ok, `HTTP ${response.status}`)
+    const html = await response.text()
+    expect(html.includes(worker), 'Worker origin is missing from the deployed site policy')
+    return 'site is reachable and allows the configured picture service'
+  })
+  await check('Picture service CORS', async () => {
+    const response = await request(fetcher, `${worker}/upload`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://pcmmns.github.io',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    })
+    expect(response.status === 204, `expected HTTP 204, received ${response.status}`)
+    expect(response.headers.get('access-control-allow-origin') === '*', 'CORS header is missing')
+    expect(
+      /content-type/i.test(response.headers.get('access-control-allow-headers') ?? ''),
+      'CORS does not allow Content-Type',
+    )
+    return 'preflight accepted'
+  })
+  await check('Picture service storage', async () => {
+    const response = await request(fetcher, `${worker}/m/00000000000000000000000000000000`)
+    expect(response.status === 404, `expected HTTP 404, received ${response.status}`)
+    return 'KV lookup completed'
+  })
+  await check('Picture Worker version', async () => {
+    const response = await request(fetcher, `${worker}/upload`, {
+      method: 'POST',
+      headers: { Origin: 'https://pcmmns.github.io', 'Content-Type': 'text/plain' },
+      body: '{}',
+    })
+    expect(response.status === 415, `expected HTTP 415, received ${response.status}; update Worker code`)
+    return 'JSON-only upload guard is deployed'
+  })
+  await check('Solana devnet mint', async () => {
+    expect((await solana('getGenesisHash', [])) === genesis, 'unexpected network')
+    const result = await solana('getAccountInfo', [mint, { encoding: 'jsonParsed', commitment: 'confirmed' }])
+    expect(result?.value, 'mint account is not present on devnet')
+    expect(
+      result.value.owner === 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+      'mint is not owned by the Token-2022 program',
+    )
+    expect(result.value.data?.parsed?.type === 'mint', 'account is not a parsed token mint')
+    return `${mint} exists on devnet; this does not verify its launch transaction`
+  })
+  return failures
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = (await checkLaunchReadiness()) ? 1 : 0
+}
