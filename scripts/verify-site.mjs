@@ -53,6 +53,9 @@ const one = (suffix) => {
 }
 const script = one('.js'),
   css = one('.css')
+const { uploadOrigin } = await import('../lib/uploads.mjs')
+assert(/^(|https:\/\/[a-z0-9.-]+)$/.test(uploadOrigin), 'Picture service must be a plain HTTPS origin')
+const uploads = uploadOrigin && ' ' + uploadOrigin
 const scriptHash = sri(script),
   cssHash = sri(css)
 assert(read(script).includes('https://api.devnet.solana.com'), 'Devnet module missing from entry')
@@ -69,10 +72,11 @@ const csp = [
   "script-src-attr 'none'",
   "style-src 'self'",
   "font-src 'self'",
-  "img-src 'self' data:",
+  "img-src 'self' data:" + uploads,
   "connect-src 'self' https://api.devnet.solana.com https://api.mainnet.solana.com " +
     'https://solana-rpc.publicnode.com https://solana.api.onfinality.io https://api.jup.ag ' +
-    'https://api.dexscreener.com https://api.rugcheck.xyz https://api.geckoterminal.com',
+    'https://api.dexscreener.com https://api.rugcheck.xyz https://api.geckoterminal.com' +
+    uploads,
 ].join('; ')
 const meta = '<meta http-equiv="Content-Security-Policy" content="' + csp + '" />'
 const moduleTag = '<script type="module" crossorigin src="./' + script + '"'

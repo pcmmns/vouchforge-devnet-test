@@ -8,6 +8,8 @@ import { CopyableRecord, CopyButton, Link } from './report'
 import { Address } from './receipts'
 import { proofPath } from './proof'
 import { WalletCheck } from './wallet-check'
+import { shrinkPicture, uploadPicture } from './picture'
+import { uploadOrigin } from '../lib/uploads.mjs'
 
 export type TokenIdentity = Pick<Draft, 'name' | 'symbol'> & { wallet?: string }
 
@@ -37,6 +39,7 @@ export function Launchpad({
 }) {
   const [name, setName] = useState('')
   const [symbol, setSymbol] = useState('')
+  const [picture, setPicture] = useState('')
   const [wallet, setWallet] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
@@ -113,6 +116,11 @@ export function Launchpad({
   }
   const connect = () =>
     run('Connecting…', async () => setWallet(await kit!.connectDevnet(checkSigningRelease)))
+  function choose(file?: File) {
+    if (!file) return
+    setError('')
+    shrinkPicture(file).then(setPicture, (e) => setError(errorText(e)))
+  }
   function launch() {
     const token = tokenInput(name, symbol)
     if (token.error) return setError(token.error)
@@ -124,12 +132,13 @@ export function Launchpad({
       }
       const started = revision.current
       await checkSigningRelease()
-      const hash = await digest(pumpRecord(token.name, token.symbol, testMetadataUri))
+      const uri = picture ? await uploadPicture(token, picture) : testMetadataUri
+      const hash = await digest(pumpRecord(token.name, token.symbol, uri))
       const preview = await kit!.buildPumpLaunch({
         owner,
         name: token.name,
         symbol: token.symbol,
-        uri: testMetadataUri,
+        uri,
       })
       if (revision.current === started) setReview({ preview, hash })
     })
@@ -183,6 +192,7 @@ export function Launchpad({
 
         {p && token ? (
           <section className="padCard" aria-label="Confirm launch">
+            {picture && <img className="padPicture" src={picture} alt="Token picture" />}
             <h2>
               {token.name} <span>${token.symbol}</span>
             </h2>
@@ -204,7 +214,7 @@ export function Launchpad({
               <Address title="Wallet" value={p.owner} />
               <Address title="Mint" value={p.mint} />
               <Address title="Program" value={p.program} />
-              <Address title="Placeholder metadata" value={token.uri} />
+              <Address title="Token info file" value={token.uri} />
               <p className="padSmall">
                 Network fee {p.feeLamports / 1e9} SOL. Cost limit {p.limitLamports / 1e9} test SOL. Valid
                 through block {p.lastValidBlockHeight}. A temporary mint key stays in memory only.
@@ -255,6 +265,24 @@ export function Launchpad({
                 }}
               />
             </label>
+            {uploadOrigin && (
+              <>
+                <label className="padUpload">
+                  {picture && <img className="padPicture" src={picture} alt="Token picture" />}
+                  <span>{picture ? 'Change picture' : 'Add picture (optional)'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      choose(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                <p className="padSmall">Pictures are public. Only use ones you have the right to share.</p>
+              </>
+            )}
             <button className="padPrimary" type="submit" disabled={!kit || !!busy}>
               Launch on devnet <ArrowRight size={18} />
             </button>

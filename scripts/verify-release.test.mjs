@@ -21,6 +21,7 @@ test('the release verifier rejects drift and unreviewed additions after build', 
   cpSync(new URL('../dist/', import.meta.url), dist, { recursive: true })
   const verifier = join(root, 'scripts')
   cpSync(new URL('./verify-site.mjs', import.meta.url), join(verifier, 'verify-site.mjs'))
+  cpSync(new URL('../lib/uploads.mjs', import.meta.url), join(root, 'lib', 'uploads.mjs'))
   const check = () => spawnSync(process.execPath, [join(verifier, 'verify-site.mjs')], { encoding: 'utf8' })
   const initial = check()
   assert.equal(initial.status, 0, initial.stderr)

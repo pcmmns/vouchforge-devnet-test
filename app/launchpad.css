@@ -64,7 +64,7 @@
   font-size: 13px;
 }
 /* 16px inputs stop iPhone Safari zooming on focus. */
-.padForm input {
+.padForm input:not([type='file']) {
   width: 100%;
   height: 50px;
   padding: 0 14px;
@@ -101,6 +101,35 @@
 }
 .pad .padText {
   min-height: 40px;
+}
+.padForm .padUpload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 72px;
+  position: relative;
+  border: 1px dashed #41555a;
+  border-radius: 10px;
+  color: #9af4e9;
+  font-size: 15px;
+  cursor: pointer;
+}
+/* Invisible but still focusable and tappable over the whole box. */
+.padUpload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.padUpload:focus-within {
+  border-color: var(--accent);
+}
+.padPicture {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  object-fit: cover;
 }
 .padConnected {
   margin: 0;

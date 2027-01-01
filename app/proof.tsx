@@ -3,6 +3,7 @@ import { loadDevnet } from '../scripts/release'
 import type { PumpFacts } from '../lib/devnet.mjs'
 import { CopyButton, Link } from './report'
 import { Address } from './receipts'
+import { pictureUrl } from './picture'
 
 export const proofPath = (mint: string) => './?proof=' + encodeURIComponent(mint)
 
@@ -63,6 +64,9 @@ export function Proof({ mint }: { mint: string }) {
         )}
         {facts && (
           <section className="padCard" aria-label="Token facts">
+            {pictureUrl(facts.uri) && (
+              <img className="padPicture" src={pictureUrl(facts.uri)} alt="Token picture" />
+            )}
             <h2>
               {facts.name} <span>${facts.symbol}</span>
             </h2>
