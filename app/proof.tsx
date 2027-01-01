@@ -4,6 +4,7 @@ import type { PumpFacts } from '../lib/devnet.mjs'
 import { CopyButton, Link } from './report'
 import { Address } from './receipts'
 import { pictureUrl } from './picture'
+import { passportPath } from '../lib/passport'
 
 export const proofPath = (mint: string) => './?proof=' + encodeURIComponent(mint)
 
@@ -82,6 +83,9 @@ export function Proof({ mint }: { mint: string }) {
                 </div>
               ))}
             </dl>
+            <a className="padSecondary" href={passportPath(facts.creator)}>
+              See the creator's promises
+            </a>
             <p className="padSmall">
               These are facts, not a safety rating. Anyone can copy a name, and a creator can hold tokens in
               other wallets.

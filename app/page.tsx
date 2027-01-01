@@ -50,6 +50,7 @@ import { Receipts } from './receipts'
 import { PactDisclosures } from './pact'
 import { Launchpad, type TokenIdentity } from './launchpad'
 import { Proof } from './proof'
+import { Passport } from './passport'
 
 const menus = [
   {
@@ -252,6 +253,8 @@ export function entryView(search: string) {
   const params = new URLSearchParams(search)
   const proof = params.get('proof')
   if (proof) return { view: 'Proof', proof: proof.slice(0, 80) }
+  const creator = params.get('creator')
+  if (creator) return { view: 'Passport', creator: creator.slice(0, 80) }
   const mint = params.get('mint')
   if (mint) {
     const display = mint.slice(0, 80)
@@ -266,6 +269,7 @@ export default function Page() {
   const { book, setBook, status, ready } = useBook()
   const [launchSeed, setLaunchSeed] = useState<TokenIdentity>()
   const [proof, setProof] = useState('')
+  const [creator, setCreator] = useState('')
   const [view, setView] = useState('Launchpad'),
     [tab, setTab] = useState('Checks'),
     [m, mint] = useState(USDC),
@@ -360,6 +364,7 @@ export default function Page() {
       setLaunchSeed(undefined)
       setView(route.view)
       setProof(route.proof || '')
+      setCreator(route.creator || '')
       toggle(false)
       showExport(false)
       setTab(route.disclosures ? 'Disclosures' : 'Checks')
@@ -471,6 +476,7 @@ export default function Page() {
     if (t === 'print') setTimeout(() => window.print(), 60)
   }
   if (view === 'Proof') return <Proof mint={proof} />
+  if (view === 'Passport') return <Passport wallet={creator} />
   if (view === 'Launchpad')    return (
       <Launchpad
         nav={nav}

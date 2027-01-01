@@ -27,3 +27,8 @@ jobs:
         env:
           CHECK_MINT: ${{ inputs.mint }}
         run: node scripts/check-launch-readiness.mjs
+      - name: Check the creator passport finds this launch
+        if: ${{ !cancelled() && inputs.mint != '' }}
+        env:
+          CHECK_MINT: ${{ inputs.mint }}
+        run: npx --yes tsx@4.22.1 scripts/check-passport.mjs

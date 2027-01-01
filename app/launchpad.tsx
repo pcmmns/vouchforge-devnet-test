@@ -7,6 +7,7 @@ import type { Preview, Receipt } from '../lib/devnet.mjs'
 import { CopyableRecord, CopyButton, Link } from './report'
 import { Address } from './receipts'
 import { proofPath } from './proof'
+import { passportPath } from '../lib/passport'
 import { WalletCheck } from './wallet-check'
 import { shrinkPicture, uploadPicture } from './picture'
 import { uploadOrigin } from '../lib/uploads.mjs'
@@ -423,6 +424,12 @@ export function Launchpad({
               )}
             </ul>
           </section>
+        )}
+
+        {wallet && (
+          <a className="padSecondary" href={passportPath(wallet)}>
+            My creator passport
+          </a>
         )}
 
         <p className="padSmall">
