@@ -23,7 +23,9 @@ export default defineConfig({
       name: 'local-wallet-policy',
       apply: 'serve',
       configureServer(server) {
-        server.middlewares.use('/signing-policy.txt', (_req, res) => {
+        server.middlewares.use((req, res, next) => {
+          if (!/^\/policy\/(?:[0-9]|1[0-5])\/signing-policy\.txt(?:\?|$)/.test(req.url || ''))
+            return next()
           res.setHeader('Content-Type', 'text/plain')
           res.setHeader('Cache-Control', 'no-store')
           const mode = process.env.PACT_DEVNET_SIGNING ?? 'enabled'

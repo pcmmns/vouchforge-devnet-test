@@ -17,6 +17,10 @@ function signingRoot(url: URL) {
   return new URL(root, url.origin)
 }
 
+export function signingPolicyPath(now: number) {
+  return 'policy/' + (Math.floor(now / 60_000) % 16) + '/signing-policy.txt'
+}
+
 // No cached permissions. A successful check only covers the operation about to run.
 export async function checkSigningRelease(): Promise<void> {
   if (!window.isSecureContext || window.self !== window.top || navigator.serviceWorker?.controller)
@@ -30,7 +34,7 @@ export async function checkSigningRelease(): Promise<void> {
     (!entry || entry.src !== import.meta.url || !/^sha384-[a-zA-Z0-9+/]{64}$/.test(entry.integrity))
   )
     throw Error('Signing is paused: the page and its loaded code do not match. Reload the test site.')
-  const policy = new URL('signing-policy.txt', root)
+  const policy = new URL(signingPolicyPath(Date.now()), root)
   policy.searchParams.set('check', crypto.randomUUID())
   let response: Response
   try {

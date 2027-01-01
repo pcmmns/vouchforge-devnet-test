@@ -1,7 +1,7 @@
 // Seal the built entry once, then verify the entire Pages artifact without rewriting it.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,6 +9,7 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const seal = process.argv[2] === '--seal'
 const sumFile = 'SHA256SUMS'
 const policyFile = 'signing-policy.txt'
+const policySlots = Array.from({ length: 16 }, (_, i) => `policy/${i}/${policyFile}`)
 const mode = process.env.PACT_DEVNET_SIGNING ?? 'enabled'
 assert(['enabled', 'paused'].includes(mode), 'PACT_DEVNET_SIGNING must be enabled or paused')
 
@@ -30,7 +31,7 @@ const fixed = [
   'type/head/Manrope_700Bold.ttf',
   'type/mono/DMMono_400Regular.ttf',
 ]
-if (!seal) fixed.push(sumFile, policyFile)
+if (!seal) fixed.push(sumFile, policyFile, ...policySlots)
 for (const file of fixed) assert(files.includes(file), 'Missing ' + file)
 for (const file of files) {
   assert(
@@ -87,8 +88,15 @@ if (seal) {
   writeFileSync(join(dist, 'index.html'), html)
   writeFileSync(join(dist, policyFile), policy, { flag: 'wx' })
   files.push(policyFile)
+  for (const file of policySlots) {
+    mkdirSync(dirname(join(dist, file)), { recursive: true })
+    writeFileSync(join(dist, file), policy, { flag: 'wx' })
+    files.push(file)
+  }
 }
 assert.equal(read(policyFile), policy, 'Unexpected signing mode or entry digest')
+for (const file of policySlots)
+  assert.equal(read(file), policy, 'Unexpected signing mode or entry digest in ' + file)
 assert.match(html, /<html[^>]*\bdata-portable="true"/)
 assert(
   html.includes(meta) && html.indexOf(meta) < html.search(/<(?:link|script)\b/i),

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkSigningRelease } from '../scripts/release'
+import { checkSigningRelease, signingPolicyPath } from '../scripts/release'
 
 const official = 'https://pcmmns.github.io/vouchforge-devnet-test/'
 const integrity = 'sha384-' + 'a'.repeat(64)
@@ -62,10 +62,23 @@ test('each devnet guard requires a fresh policy bound to the built entry and hos
   await checkSigningRelease()
   await checkSigningRelease()
   assert.equal(new Set(network.urls).size, 2)
-  for (const url of network.urls) assert.ok(url.startsWith(official + 'signing-policy.txt?check='))
+  for (const url of network.urls)
+    assert.match(
+      url,
+      /^https:\/\/pcmmns\.github\.io\/vouchforge-devnet-test\/policy\/(?:[0-9]|1[0-5])\/signing-policy\.txt\?check=/,
+    )
   view.location.href = 'http://127.0.0.1:4173/'
   await checkSigningRelease()
-  assert.ok(network.urls.at(-1)?.startsWith(view.location.href + 'signing-policy.txt?check='))
+  assert.match(
+    network.urls.at(-1) || '',
+    /^http:\/\/127\.0\.0\.1:4173\/policy\/(?:[0-9]|1[0-5])\/signing-policy\.txt\?check=/,
+  )
+})
+
+test('policy paths rotate each minute without reuse within the Pages cache lifetime', () => {
+  const paths = Array.from({ length: 16 }, (_, minute) => signingPolicyPath(minute * 60_000))
+  assert.equal(new Set(paths).size, 16)
+  assert.equal(signingPolicyPath(16 * 60_000), paths[0])
 })
 
 test('frames, unrelated Pages projects, remote previews and unknown service workers cannot sign', async (t) => {
@@ -107,11 +120,16 @@ test('pauses, stale builds, redirects and invalid release responses fail closed'
     await assert.rejects(checkSigningRelease)
   }
   network.state = enabled
+  network.age = '60'
+  await checkSigningRelease()
+  network.age = '0'
   for (const change of [
     { status: 404 },
     { mime: 'text/html' },
     { redirected: true },
     { age: '61' },
+    { age: '-1' },
+    { age: 'invalid' },
     { date: 'invalid' },
     { date: new Date(Date.now() - 120000).toUTCString() },
   ]) {

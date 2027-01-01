@@ -25,7 +25,14 @@ test('the release verifier rejects drift and unreviewed additions after build', 
   const initial = check()
   assert.equal(initial.status, 0, initial.stderr)
   const js = readdirSync(join(dist, 'assets')).find((name) => name.endsWith('.js'))
-  for (const file of ['index.html', 'signing-policy.txt', 'SHA256SUMS', 'vouchforge.svg', join('assets', js)]) {
+  for (const file of [
+    'index.html',
+    'signing-policy.txt',
+    'policy/0/signing-policy.txt',
+    'SHA256SUMS',
+    'vouchforge.svg',
+    join('assets', js),
+  ]) {
     const path = join(dist, file)
     const original = readFileSync(path, 'utf8')
     writeFileSync(
