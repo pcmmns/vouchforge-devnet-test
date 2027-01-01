@@ -63,3 +63,7 @@ test('launch readiness reports an outdated Worker and missing mint independently
   assert.ok(messages.some((message) => /FAIL Picture Worker version:.*update Worker/.test(message)))
   assert.ok(messages.some((message) => /FAIL Solana devnet mint:.*not present/.test(message)))
 })
+
+test('invalid mint addresses are rejected before contacting services', async () => {
+  await assert.rejects(checkLaunchReadiness(fakeFetch(), () => {}, 'bad/mint'), /Invalid mint/)
+})

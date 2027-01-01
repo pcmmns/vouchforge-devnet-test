@@ -2,6 +2,11 @@ name: Check public devnet launch readiness
 
 on:
   workflow_dispatch:
+    inputs:
+      mint:
+        description: 'Optional devnet token mint to inspect'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -19,4 +24,6 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Check preview, picture service and devnet mint
+        env:
+          CHECK_MINT: ${{ inputs.mint }}
         run: node scripts/check-launch-readiness.mjs

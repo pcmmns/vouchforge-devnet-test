@@ -3,14 +3,15 @@ import { pathToFileURL } from 'node:url'
 const site = 'https://pcmmns.github.io/vouchforge-devnet-test/'
 const worker = 'https://vouchforge-pictures.peyton-cummins.workers.dev'
 const rpc = 'https://api.devnet.solana.com'
-const mint = '5dtwHvTo2BkD9XUKY9RGeG9NWtecdBvTx7EWkcS8yRb1'
+const defaultMint = '5dtwHvTo2BkD9XUKY9RGeG9NWtecdBvTx7EWkcS8yRb1'
 const genesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
 
 async function request(fetcher, url, init = {}) {
   return fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(20000) })
 }
 
-export async function checkLaunchReadiness(fetcher = fetch, log = console.log) {
+export async function checkLaunchReadiness(fetcher = fetch, log = console.log, mint = defaultMint) {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) throw Error('Invalid mint address.')
   let failures = 0
   async function check(name, run) {
     try {
@@ -109,5 +110,5 @@ export async function checkLaunchReadiness(fetcher = fetch, log = console.log) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = (await checkLaunchReadiness()) ? 1 : 0
+  process.exitCode = (await checkLaunchReadiness(fetch, console.log, process.env.CHECK_MINT || defaultMint)) ? 1 : 0
 }
