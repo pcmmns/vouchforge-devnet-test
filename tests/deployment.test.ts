@@ -135,8 +135,11 @@ test('signing policy failures explain whether the entry, response, clock or poli
   network.status = 404
   await assert.rejects(checkSigningRelease, /could not check its release policy/)
   network.status = 200
+  network.age = '61'
+  await assert.rejects(checkSigningRelease, /old cached policy/)
+  network.age = '0'
   network.date = new Date(Date.now() - 120000).toUTCString()
-  await assert.rejects(checkSigningRelease, /Check your device date and time/)
+  await assert.rejects(checkSigningRelease, /device time/)
   network.date = new Date().toUTCString()
   network.state = enabled.replace('enabled', 'paused')
   await assert.rejects(checkSigningRelease, /paused by the test site/)

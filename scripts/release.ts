@@ -4,7 +4,8 @@ export async function loadDevnet(): Promise<typeof import('../lib/devnet.mjs')> 
 }
 
 const unavailable = 'Signing is paused: the test site could not check its release policy. Check your connection and browser.'
-const clock = 'Signing is paused: the release policy was not fresh. Check your device date and time, then reload.'
+const stale = 'Signing is paused: the test site returned an old cached policy. Try again later.'
+const clock = 'Signing is paused: the release policy date was invalid or too far from your device time.'
 const official = 'https://pcmmns.github.io'
 const repo = '/vouchforge-devnet-test/'
 
@@ -53,9 +54,8 @@ export async function checkSigningRelease(): Promise<void> {
     throw Error(unavailable)
   const age = Number(response.headers.get('age') ?? 0)
   const date = Date.parse(response.headers.get('date') ?? '')
-  if (!Number.isFinite(age) || age < 0 || age > 60 ||
-      !Number.isFinite(date) || Math.abs(Date.now() - date) > 60_000)
-    throw Error(clock)
+  if (!Number.isFinite(age) || age < 0 || age > 60) throw Error(stale)
+  if (!Number.isFinite(date) || Math.abs(Date.now() - date) > 60_000) throw Error(clock)
   let contents: string
   try {
     contents = await response.text()
