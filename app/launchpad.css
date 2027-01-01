@@ -246,6 +246,14 @@
   color: white;
   font-size: 16px;
 }
+/* iPhone date inputs otherwise ignore the width and spill out of the card. */
+.padForm input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
 .pad :is(.padPrimary, .padSecondary, .padAdvanced) {
   display: flex;
   justify-content: center;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import { ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { getAssociatedTokenAddressSync, unpackAccount, unpackMint } from '@solana/spl-token';
 import { FailedTransactionMetadata, LiteSVM } from 'litesvm';
 import bs58 from 'bs58';
@@ -61,7 +61,13 @@ function fixture(t) {
     async signTransaction(unsigned) {
       opts.signs++;
       const tx = Transaction.from(unsigned.serialize({ requireAllSignatures: false, verifySignatures: false }));
-      if (opts.corrupt) tx.instructions.at(-1).data[0] ^= 1;
+      // Like Phantom: add a priority fee when nothing is signed yet and none is set.
+      if (
+        tx.signatures.every((s) => !s.signature) &&
+        !tx.instructions.some((ix) => ix.programId.equals(ComputeBudgetProgram.programId))
+      )
+        tx.add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1000 }));
+      if (opts.corrupt) tx.instructions[0].data[4] ^= 1;
       if (opts.replaced) window.phantom.solana = { ...wallet };
       if (opts.switched) wallet.publicKey = Keypair.generate().publicKey;
       tx.sign(signer);

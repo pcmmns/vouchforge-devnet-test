@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { LiteSVM, FailedTransactionMetadata } from 'litesvm';
-import { PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
+import { ComputeBudgetProgram, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { AccountLayout, MintLayout, TOKEN_2022_PROGRAM_ID, unpackMint } from '@solana/spl-token';
 import { buildLaunch } from './devnet.mjs';
 
@@ -107,7 +107,12 @@ for (const classic of [true, false]) {
       const p = await buildLaunch(input);
       const intent = { ...input, mint: p.mint };
       const [mint, ata] = launchAddresses(intent).map((k) => accounts.get(k));
-      const transaction = () => Transaction.from(Buffer.from(p.base64, 'base64'));
+      const transaction = () => {
+        const tx = Transaction.from(Buffer.from(p.base64, 'base64'));
+        // Like the app, check the launch without the wallet fee settings.
+        tx.instructions = tx.instructions.filter((ix) => !ix.programId.equals(ComputeBudgetProgram.programId));
+        return tx;
+      };
       const verify = (m = mint, a = ata, stage = 'simulation', tx = transaction()) =>
         verifyLaunch(intent, tx, m, a, stage);
 

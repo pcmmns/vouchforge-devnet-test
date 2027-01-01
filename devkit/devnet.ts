@@ -32,6 +32,7 @@ export function receipts(): Receipt[] {
 }
 import bs58 from 'bs58';
 import {
+  ComputeBudgetProgram,
   PublicKey,
   SystemProgram,
   Transaction,
@@ -232,6 +233,13 @@ function memo(owner: PublicKey, mint: PublicKey, statement: string, project?: st
   });
 }
 
+/** The instructions that act, without fee settings. Those are covered by the message hash and fee limit. */
+function actions(tx: Transaction) {
+  return new Transaction({ feePayer: tx.feePayer, recentBlockhash: tx.recentBlockhash }).add(
+    ...tx.instructions.filter((ix) => !ix.programId.equals(ComputeBudgetProgram.programId)),
+  );
+}
+
 type LockQuote = Stream & { decimals: number };
 type State = {
   intent: Intent;
@@ -322,7 +330,7 @@ async function simulate(owner: PublicKey, base64: string, state: State, fee: num
   if (launch)
     verifyLaunch(
       launch,
-      Transaction.from(Buffer.from(base64, 'base64')),
+      actions(Transaction.from(Buffer.from(base64, 'base64'))),
       account(value.accounts[1]),
       account(value.accounts[2]),
     );
@@ -406,6 +414,13 @@ async function preview(
   );
   tx.feePayer = owner;
   tx.recentBlockhash = value.blockhash;
+  // Phantom adds its own priority fee to an unsigned transaction that has none, changing the
+  // approved message. Pump launches already carry the mint signature, so it leaves those alone.
+  if (!state.pump)
+    tx.add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: Math.min(1_400_000, 200_000 * tx.instructions.length) }),
+      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 0 }),
+    );
   const signerCount = state.pump ? 2 : 1;
   if (tx.compileMessage().header.numRequiredSignatures !== signerCount)
     throw Error('Unexpected wallet and mint signer count.');
@@ -887,7 +902,7 @@ async function verifyFinal(r: Receipt, record: Ledger) {
         units(launch.supply, launch.decimals),
     );
     const { value } = await accountsAt(ids, record.slot);
-    verifyLaunch(launch, tx, account(value[0]), account(value[1]), 'finalized');
+    verifyLaunch(launch, actions(tx), account(value[0]), account(value[1]), 'finalized');
   } else if (intent.kind === 'pump') {
     const mint = key(r.mint);
     assertCredit(intent.input.mint === r.mint && intent.input.owner === r.owner);
@@ -919,10 +934,11 @@ async function verifyFinal(r: Receipt, record: Ledger) {
     );
   } else if (intent.kind === 'memo') {
     const ix = memo(key(r.owner, true), key(r.mint), intent.input.commitment);
+    const { instructions } = actions(tx);
     assertCredit(
-      tx.instructions.length === 1 &&
-        tx.instructions[0].programId.equals(MEMO) &&
-        tx.instructions[0].data.equals(ix.data) &&
+      instructions.length === 1 &&
+        instructions[0].programId.equals(MEMO) &&
+        instructions[0].data.equals(ix.data) &&
         r.mint === intent.input.mint,
     );
   } else {
@@ -942,7 +958,7 @@ async function verifyFinalStream(r: Receipt, record: Ledger, tx: Transaction) {
     tokenDelta(record, tx, address.toBase58(), owner, r.mint, l.decimals, program, created, closed);
   const checkIx = (ix: TransactionInstruction) => {
     const expected = new Transaction({ feePayer: key(r.owner, true), recentBlockhash: r.blockhash }).add(ix);
-    assertCredit(expected.serializeMessage().equals(tx.serializeMessage()));
+    assertCredit(expected.serializeMessage().equals(actions(tx).serializeMessage()));
   };
   if (r.intent.kind === 'vesting') {
     const v = r.intent.input;

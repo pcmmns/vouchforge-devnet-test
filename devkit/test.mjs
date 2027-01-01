@@ -142,7 +142,7 @@ for (const classic of [false, true]) {
     assert.equal(balance.amount, state.supply);
     assert.equal(balance.owner.toBase58(), launch.owner);
     assert.equal(p.estimatedDebitLamports, p.feeLamports + p.rentLamports);
-    assert.equal(JSON.parse(deserialize(p).instructions.at(-1).data.toString()).statement, launch.commitment);
+    assert.equal(JSON.parse(deserialize(p).instructions.at(-3).data.toString()).statement, launch.commitment);
     assert.ok(Object.isFrozen(p));
     await assert.rejects(submitDevnet({ ...p }), /preview is missing/);
     await assert.rejects(submitDevnet(p), /wallet button/);
